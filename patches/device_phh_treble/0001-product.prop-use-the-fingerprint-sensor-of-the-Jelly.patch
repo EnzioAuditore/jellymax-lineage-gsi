@@ -1,0 +1,27 @@
+From eed66fe74936da04305978e342c573e2ad7a2502 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 01:08:59 +0100
+Subject: [PATCH] product.prop: use the fingerprint sensor of the Jelly Max
+
+Its HAL names the sensor instance "virtual", so it stays unused unless
+persist.sys.phh.virtual_sensors_are_real is set. This image is built for the
+Jelly Max only, so turn it on by default.
+---
+ product.prop | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/product.prop b/product.prop
+index e059b9f..1a1010b 100644
+--- a/product.prop
++++ b/product.prop
+@@ -25,3 +25,7 @@ ro.lmk.pressure_after_kill_min_score=0
+ ro.lmk.kill_heaviest_task=false
+ ro.lmk.kill_timeout_ms=100
+ ro.lmk.delay_monitors_until_boot=false
++
++# Unihertz Jelly Max: the fingerprint HAL registers its sensor as "virtual", and
++# Android skips such sensors. Same switch as in Treble settings > Misc features.
++persist.sys.phh.virtual_sensors_are_real=1
+-- 
+2.43.0
+

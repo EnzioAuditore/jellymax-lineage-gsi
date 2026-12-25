@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pins the third-party projects. LineageOS itself stays on its branch, so every
+     sync brings the current security patches. -->
+<manifest>
+    <extend-project name="3Rr0rExE404/treble_patches" revision="4f03952a9bf66dd602468dee2a065196da2b3b02" />
+
+    <!-- Last revisions before TrebleDroid's 2026-12-22/23 rework for android-17.0.0_r2.
+         Newer ones already contain part of the patches, so the patch set fails on them. -->
+    <extend-project name="TrebleDroid/device_phh_treble" revision="ad694645eb591f00b3acced10b546397812435ec" />
+    <extend-project name="TrebleDroid/vendor_interfaces" revision="a2271d260e226e8de5cb1e8c15a229dc90c007dd" />
+    <extend-project name="TrebleDroid/vendor_lptools" revision="c8be7de57b80eab61a6f94ec86464a01fb9056f2" />
+    <extend-project name="TrebleDroid/vendor_magisk" revision="08529cc5f488c45472acd233992e4557503f3f45" />
+
+    <extend-project name="TrebleDroid/treble_app" revision="96acf04e74d42a08cc841688686ad3c5d8bd5790" />
+    <extend-project name="TrebleDroid/vendor_vndk-tests" revision="533390a1d6bc98d86de6b9aab56825c1f03fddcb" />
+    <extend-project name="MisterZtr/vendor_hardware_overlay" revision="fcd3782f7262b82ff3a34115d45a540f63d42508" />
+    <extend-project name="AndyCGYan/android_packages_apps_QcRilAm" revision="dc599b67cc1e7e9a62ca15eef605e3b2546d0d42" />
+    <extend-project name="Evolution-X/packages_apps_FaceUnlock" revision="1bc2305a48cf7106e9458fe2e977043f490b1d5c" />
+    <extend-project name="naz664/prebuilts_vndk_v28" revision="507526a5b27a170aea338ff747c7d6ecc9bb91bb" />
+
+    <!-- This build ships no Google apps -->
+    <remove-project name="MindTheGapps/vendor_gapps" />
+</manifest>

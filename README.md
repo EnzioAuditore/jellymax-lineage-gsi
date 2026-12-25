@@ -1,0 +1,137 @@
+# LineageOS 24 (Android 17) GSI for the Unihertz Jelly Max
+
+Build scripts for an unofficial LineageOS image for the Jelly Max (MT6878, `g78v78c2k`),
+meant to be rebuilt every month so the Android side of the phone keeps getting security patches.
+
+> **Status: not tested on hardware yet.** The patches apply to the pinned sources. No image
+> has been built or booted so far.
+
+This is a GSI: it replaces the system partition only. Kernel, vendor and modem stay Unihertz's.
+Not affiliated with LineageOS or Unihertz.
+
+## Hardware status
+
+| Feature | Goal | Status |
+|---|---|---|
+| Fingerprint reader | required | patch included and switched on, untested |
+| Main rear camera | required | untested |
+| Telephoto (3.4x) camera | required | patches included, untested |
+| Front camera | required | untested |
+| Calls, VoLTE, SMS, 5G data | required | untested |
+| Wi-Fi, Bluetooth, GPS, NFC | required | untested |
+| Notification LED | not a goal | |
+| Play Integrity | not possible | the bootloader stays unlocked |
+
+## Building
+
+Needs 64 GB of RAM (a little less works better with zram) and 400 GB of disk, 500 GB with
+ccache. The commands are for Debian 13 / LMDE 7. Build as a normal user, not as root.
+
+Packages, as root:
+
+```bash
+apt install bc bison build-essential ccache curl erofs-utils flex \
+  g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick kmod \
+  protobuf-compiler python3-protobuf lib32readline-dev lib32z1-dev libdw-dev \
+  libelf-dev libgnutls28-dev lz4 libsdl1.2-dev libssl-dev libxml2 libxml2-utils \
+  lzop pngcrush rsync schedtool squashfs-tools xsltproc xxd zip zlib1g-dev \
+  python-is-python3 patch unzip xz-utils
+```
+
+`repo` and git, as the build user:
+
+```bash
+mkdir -p ~/bin
+curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+chmod a+x ~/bin/repo
+echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git lfs install
+```
+
+First time:
+
+```bash
+git clone https://github.com/EnzioAuditore/jellymax-lineage-gsi.git
+cd jellymax-lineage-gsi
+./build.sh init
+./build.sh sync
+./build.sh keys     # back up src/vendor/lineage-priv/keys offline, never publish it
+./build.sh patch
+./build.sh image
+```
+
+Every month: `./build.sh update`. The result is in `dist/`: the image, its checksum and a
+manifest with the exact revision of every project.
+
+Losing the keys means wiping the phone for the next build. An encrypted copy:
+
+```bash
+tar cz -C src/vendor/lineage-priv keys | gpg -c -o ~/jellymax-keys.tar.gz.gpg
+```
+
+If the build is killed for lack of memory, try `SOONG_BUILD_GOMEMLIMIT=24GiB ./build.sh image`.
+
+### When patches stop applying
+
+LineageOS follows its branch, everything else is pinned in `manifest/20-jellymax.xml`. The
+upstream patch script only prints a patch that does not apply and carries on. `build.sh` stops
+there instead, so an image never ships with fixes missing.
+
+If that happens, look for newer revisions of `treble_patches` and the TrebleDroid projects and
+move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-12-22/23 for
+`android-17.0.0_r2`. When LineageOS moves to that tag, the pins have to move too.
+
+## Installing
+
+**This wipes the phone.** Before you start:
+
+- Download the stock firmware for your region (EEA or non-EEA), matching the version on your
+  phone or newer. Without it there is no way back.
+- Check that SP Flash Tool v6 sees the phone.
+- Do not use *Format All + Download* in SP Flash Tool. It erases the IMEI and calibration data.
+- Never lock the bootloader while this image is installed.
+
+1. Enable *OEM unlocking* and *USB debugging*, then:
+   ```bash
+   adb reboot bootloader
+   fastboot flashing unlock        # confirm with volume up
+   ```
+2. Flash `vbmeta.img` from the stock firmware of the version on the phone:
+   ```bash
+   fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+   ```
+3. Flash the system from fastbootd:
+   ```bash
+   fastboot reboot fastboot
+   fastboot flash system lineage-24.0-XXXXXXXX-UNOFFICIAL-jellymax-gsi.img
+   ```
+   If it reports too little space, delete the stock `product` partition of the active slot
+   (`fastboot getvar current-slot`) with `fastboot delete-logical-partition product_a` or
+   `product_b`, then flash again.
+4. Choose *Enter recovery*, wipe data, reboot.
+
+Monthly updates: step 3 only, no wipe, as long as the keys are the same.
+
+## Kernel
+
+The stock kernel is a Google GKI build (`6.1.145-android14-11`). Google keeps releasing
+[newer android14-6.1 builds](https://source.android.com/docs/core/architecture/kernel/gki-android14-6_1-release-builds)
+(6.1.182 in December 2026). Moving to one is a separate step for later: the modules in
+`system_dlkm` belong to one kernel build, so both have to change together, and nobody has
+tried this on the Jelly Max yet.
+
+## Do not commit
+
+Signing keys, Google apps, Unihertz firmware or vendor files.
+
+## Credits
+
+[LineageOS](https://github.com/LineageOS), [TrebleDroid](https://github.com/TrebleDroid) and
+phhusson, [3Rr0rExE404](https://github.com/3Rr0rExE404/LineageOS_gsi) (patch set and build
+setup), [MisterZtr](https://github.com/MisterZtr), [cawilliamson](https://github.com/cawilliamson)
+(Jelly Max camera), [Peter Cai](https://typeblog.net/gsi) (Jelly Max fingerprint reader).
+
+The upstream manifest, patches and key script are downloaded at build time, not copied here.
+Files in this repository: Apache-2.0.

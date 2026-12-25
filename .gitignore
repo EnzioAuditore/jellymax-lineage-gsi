@@ -1,0 +1,8 @@
+src/
+dist/
+*.pk8
+*.pem
+*.x509.pem
+*.img
+*.img.xz
+*.zip
