@@ -96,8 +96,12 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
 1. Enable *OEM unlocking* and *USB debugging*, then:
    ```bash
    adb reboot bootloader
-   fastboot flashing unlock        # confirm with volume up
+   fastboot flashing get_unlock_ability   # must say true
+   fastboot flashing unlock               # press volume up within 5 seconds
+   fastboot getvar unlocked               # must say yes
    ```
+   The screen stays on the boot logo in this mode. If the ability is false, *OEM unlocking* is
+   off: `unlock` then fails with "Prohibit unlock operation", or says OKAY and does nothing.
 2. Flash `vbmeta.img` from the stock firmware of the version on the phone:
    ```bash
    fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
