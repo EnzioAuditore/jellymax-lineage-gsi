@@ -98,6 +98,8 @@ cmd_image() {
     export USE_CCACHE=1 CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-50G}"
     CCACHE_EXEC="$(command -v ccache)"
     export CCACHE_EXEC
+    # The build sandbox mounts this directory, so it has to exist beforehand
+    mkdir -p "$(ccache -k cache_dir)"
     export GRADLE_OPTS=-Dorg.gradle.daemon=false
 
     ./treble_app/build.sh
