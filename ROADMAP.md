@@ -14,7 +14,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 ## Next
 
-1. **Tracker blocking with Advanced Privacy** (from /e/OS), branch `advanced-privacy`
+1. **Tracker blocking with Advanced Privacy** (from /e/OS), on a branch that is not published yet
    - [x] DNS resolver hook that asks the app about every name and fails open
    - [x] SELinux rule that admits only apps signed with the platform key
    - [ ] build the whole image with both
