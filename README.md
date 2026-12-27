@@ -30,6 +30,8 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | Play Integrity | not possible, the bootloader stays unlocked |
 | Banking apps (with microG) | Erste and N26 work, Alior starts, Revolut refuses the unlocked bootloader |
 
+Details and the list of tried apps are in [TESTED.md](TESTED.md).
+
 ## Building
 
 Needs 64 GB of RAM (a little less works better with zram) and 400 GB of disk, 500 GB with
@@ -165,4 +167,3 @@ That covers the scripts, the manifest and the patches written for the Jelly Max,
 The upstream manifest, patches and key script are downloaded at build time, not copied here. They,
 and everything else that ends up in an image, keep their own licenses. Some of the TrebleDroid
 and GSI repositories state none.
-
