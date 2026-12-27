@@ -11,6 +11,8 @@ Not affiliated with LineageOS or Unihertz.
 
 Plans are in [ROADMAP.md](ROADMAP.md).
 
+Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
+
 ## Hardware status
 
 | Feature | Status |
@@ -163,3 +165,4 @@ That covers the scripts, the manifest and the patches written for the Jelly Max,
 The upstream manifest, patches and key script are downloaded at build time, not copied here. They,
 and everything else that ends up in an image, keep their own licenses. Some of the TrebleDroid
 and GSI repositories state none.
+
