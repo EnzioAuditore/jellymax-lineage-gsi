@@ -11,21 +11,17 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - [ ] **microG check:** installs from the Treble settings and passes its self-check, except for the
       optional Services Framework proxy. Erste, N26 and Alior run, Revolut
       does not. Push messages still to be tried.
+- [x] **Tracker blocking with Advanced Privacy** from /e/OS. Without its fake location, which needs
+      changes to the framework and to microG.
 
 ## Next
 
-1. **Tracker blocking with Advanced Privacy** (from /e/OS), on a branch that is not published yet
-   - [x] DNS resolver hook that asks the app about every name and fails open
-   - [x] SELinux rule that admits only apps signed with the platform key
-   - [ ] build the whole image with both
-   - [x] build the app from source, without a crash reporting key
-   - [ ] test on the phone, including with the app killed or hung
-   - Not planned: fake location. It needs changes to the framework and to microG.
-2. **Updates over the air** from the releases of this repository. Open questions: how to write
+1. **Updates over the air** from the releases of this repository. Open questions: how to write
    the system partition safely on this phone, and how to go back when a build does not boot.
-3. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
-   Find out what the image contacts first, then choose replacements.
-4. **Face unlock as a build option**, off by default
+2. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
+   The Treble settings already have switches for the first two, turn them on by default. Also stop
+   trusting the keys of third-party IMS apps by default, which are in the same menu.
+3. **Face unlock as a build option**, off by default
    - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
    - It needs closed Megvii libraries. They are not part of this repository or of the published
      images: put them into a subdirectory yourself and the build picks them up. Without them the

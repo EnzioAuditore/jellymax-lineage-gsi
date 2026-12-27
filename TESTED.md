@@ -5,7 +5,7 @@ and with other carriers. Reports are welcome as issues: please add your stock ve
 build date.
 
 **Phone:** Unihertz Jelly Max EEA, stock V01.00.07 underneath, bootloader unlocked, not rooted.
-**Image:** `lineage-24.0-20261227`, Android 17, patch level 2026-12-01. The vendor partition is
+**Image:** `lineage-24.0-20261227` (three builds of that day), Android 17, patch level 2026-12-01. The vendor partition is
 still Unihertz's, with patch level 2025-10-05.
 **Tested on:** 2026-12-27.
 
@@ -24,6 +24,7 @@ still Unihertz's, with patch level 2025-10-05.
 | GPS | position from satellites indoors; GPS, GLONASS, Galileo and BeiDou all seen |
 | NFC | reads cards |
 | Rear LEDs | pulse red when a charger is connected |
+| Tracker blocking | on mobile data: names on the list do not resolve, others do; lookups keep working with the app killed; filter is back after a reboot without opening the app |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
 | Push registration | works once *Google device registration* and *Cloud Messaging* are on |
 | Google Maps | runs with microG and shows the position |
@@ -53,6 +54,7 @@ Banks change their checks at any time. Keep a second way to reach your money.
 ## Not tested yet
 
 - Paying at a terminal
+- Advanced Privacy: hiding the IP address, behaviour with a hung (not killed) app
 - VoLTE and 5G
 - Photo and video quality, front camera beyond being detected
 - Battery life

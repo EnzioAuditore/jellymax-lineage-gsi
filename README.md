@@ -28,6 +28,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | VoLTE, 5G | not tested on this build yet |
 | Rear LEDs | pulse red while charging, nothing else tried |
 | Play Integrity | not possible, the bootloader stays unlocked |
+| Tracker blocking | works system-wide through Advanced Privacy, without using the VPN slot |
 | Banking apps (with microG) | Erste, N26 and Alior work, Revolut refuses the unlocked bootloader |
 
 Details and the list of tried apps are in [TESTED.md](TESTED.md).
@@ -68,6 +69,8 @@ cd jellymax-lineage-gsi
 ./build.sh init
 ./build.sh sync
 ./build.sh keys     # back up src/vendor/lineage-priv/keys offline, never publish it
+git clone https://gitlab.e.foundation/e/os/advanced-privacy.git ../advanced-privacy
+./build-advanced-privacy.sh ../advanced-privacy src
 ./build.sh patch
 ./build.sh image
 ```
@@ -139,6 +142,17 @@ adb shell am start -n me.phh.treble.app/.SettingsActivity
 Push messages are off after that. In the microG settings turn on *Google device registration*
 first, then *Cloud Messaging*, which cannot be switched on before it. Do this before installing
 messengers and banking apps: they register for push when they start.
+
+### Advanced Privacy
+
+The tracker blocker of /e/OS is part of the image and on by default. A small patch lets the
+system's DNS resolver ask the app about every name, so it works for all apps and next to a VPN. If
+the app is not running or does not answer, lookups go through unfiltered.
+
+It only knows the names on the /e/OS list. That list leaves out some big ones, such as
+`graph.facebook.com` and `app-measurement.com`, and apps that bring their own encrypted DNS are not
+filtered. Its fake location feature does not work here. Hiding the IP address goes through Tor and
+does use the VPN slot; it has not been tested.
 
 ## Kernel
 
