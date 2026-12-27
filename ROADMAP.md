@@ -26,6 +26,16 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 3. **Updates over the air** from the releases of this repository. Open questions: how to write
    the system partition safely on this phone, and how to go back when a build does not boot.
 
+4. **Face unlock as a build option**, off by default
+   - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
+   - It needs closed Megvii libraries. They are not part of this repository or of the published
+     images: put them into a subdirectory yourself and the build picks them up. Without them the
+     build is the same as today.
+   - Stay on the lock screen after a match by default, so that notifications can be read without
+     the phone opening by itself.
+   - For convenience only. It is a plain camera picture, so banking apps and payments keep using
+     the fingerprint.
+
 ## Later, maybe
 
 - **App compatibility layer of /e/OS 4**, if banking apps refuse to run. Needs a look at the
@@ -33,9 +43,6 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - **Newer GKI kernel** (6.1.182 or later) together with the matching `system_dlkm`.
 - **TWRP** based on the phone's own `vendor_boot`.
 - **Backups:** check that Seedvault can write to a Nextcloud server.
-- **Face unlock**, as an option for people who build their own image. The code exists for older
-  LineageOS GSIs and needs porting to Android 17. It relies on closed Megvii libraries, so it
-  stays out of the images published here.
 
 ## Not planned
 
