@@ -1,0 +1,305 @@
+From 9a6030e78506af0be60c61331a0a958171501964 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 18:14:58 +0100
+Subject: [PATCH] DnsResolver: ask Advanced Privacy before resolving a name
+
+The tracker filter of the /e/OS app Advanced Privacy listens on an
+abstract socket and answers "block" or "pass" to "<name>,<uid>". Ask it
+from the three forward lookup handlers.
+
+The filter fails open: without the app, or when it does not answer
+within a second, the lookup proceeds, and after a timeout the app is
+left alone for five seconds.
+---
+ Android.bp           |   1 +
+ DnsProxyListener.cpp |  26 +++++++--
+ TrackerFilter.cpp    | 132 +++++++++++++++++++++++++++++++++++++++++++
+ TrackerFilter.h      |  31 ++++++++++
+ 4 files changed, 184 insertions(+), 6 deletions(-)
+ create mode 100644 TrackerFilter.cpp
+ create mode 100644 TrackerFilter.h
+
+diff --git a/Android.bp b/Android.bp
+index 6ad4fa4..24bdc19 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -289,6 +289,7 @@ cc_library {
+         "PrivateDnsConfiguration.cpp",
+         "ResolverController.cpp",
+         "ResolverEventReporter.cpp",
++        "TrackerFilter.cpp",
+         "rust/src/dns_proxy/net_context_client.cpp",
+     ],
+     stl: "libc++",
+diff --git a/DnsProxyListener.cpp b/DnsProxyListener.cpp
+index c6823bc..714ee56 100644
+--- a/DnsProxyListener.cpp
++++ b/DnsProxyListener.cpp
+@@ -52,6 +52,7 @@
+ #include "OperationLimiter.h"
+ #include "PrivateDnsConfiguration.h"
+ #include "ResolverEventReporter.h"
++#include "TrackerFilter.h"
+ #include "dnsproxyd_protocol/DnsProxydProtocol.h"  // NETID_USE_LOCAL_NAMESERVERS
+ #include "getaddrinfo.h"
+ #include "gethnamaddr.h"
+@@ -896,13 +897,17 @@ void DnsProxyListener::GetAddrInfoHandler::run() {
+     NetworkDnsEventReported event;
+     initDnsEvent(&event, mNetContext);
+     const bool isUidBlocked = isUidNetworkingBlocked(mNetContext.uid, mNetContext.dns_netid);
++    bool isTrackerBlocked = false;
+     if (isUidBlocked) {
+         LOG(INFO) << "GetAddrInfoHandler::run: network access blocked";
+         rv = EAI_FAIL;
+     } else if (startQueryLimiter(uid)) {
+         const char* host = mHost.starts_with('^') ? nullptr : mHost.c_str();
+         const char* service = mService.starts_with('^') ? nullptr : mService.c_str();
+-        if (gResNetdCallbacks.evaluate_domain_name(mNetContext, host)) {
++        if (host != nullptr && isBlockedByTrackerFilter(mHost, mNetContext.uid)) {
++            isTrackerBlocked = true;
++            rv = EAI_NODATA;
++        } else if (gResNetdCallbacks.evaluate_domain_name(mNetContext, host)) {
+             rv = resolv_getaddrinfo(host, service, mHints.get(), &mNetContext, mClient->getSocket(),
+                                     &result, &event);
+             doDns64Synthesis(&rv, &result, &event);
+@@ -945,7 +950,7 @@ void DnsProxyListener::GetAddrInfoHandler::run() {
+     std::vector<std::string> ip_addrs;
+     const int total_ip_addr_count = extractGetAddrInfoAnswers(result, &ip_addrs);
+     reportDnsEvent(INetdEventListener::EVENT_GETADDRINFO, mNetContext, latencyUs, rv, event, mHost,
+-                   isUidBlocked, ip_addrs, total_ip_addr_count);
++                   isUidBlocked || isTrackerBlocked, ip_addrs, total_ip_addr_count);
+     freeaddrinfo(result);
+ }
+ 
+@@ -1111,11 +1116,15 @@ void DnsProxyListener::ResNSendHandler::run() {
+     NetworkDnsEventReported event;
+     initDnsEvent(&event, mNetContext);
+     const bool isUidBlocked = isUidNetworkingBlocked(mNetContext.uid, mNetContext.dns_netid);
++    bool isTrackerBlocked = false;
+     if (isUidBlocked) {
+         LOG(INFO) << "ResNSendHandler::run: network access blocked";
+         ansLen = -ECONNREFUSED;
+     } else if (startQueryLimiter(uid)) {
+-        if (gResNetdCallbacks.evaluate_domain_name(mNetContext, rr_name.c_str())) {
++        if (isBlockedByTrackerFilter(rr_name, mNetContext.uid)) {
++            isTrackerBlocked = true;
++            ansLen = -ECONNREFUSED;
++        } else if (gResNetdCallbacks.evaluate_domain_name(mNetContext, rr_name.c_str())) {
+             ansLen = resolv_res_nsend(&mNetContext, mClient->getSocket(),
+                                       std::span(msg.data(), msgLen), ansBuf, &rcode,
+                                       static_cast<ResNsendFlags>(mFlags), &event);
+@@ -1143,7 +1152,8 @@ void DnsProxyListener::ResNSendHandler::run() {
+         }
+         if (rr_type == ns_t_a || rr_type == ns_t_aaaa) {
+             reportDnsEvent(INetdEventListener::EVENT_RES_NSEND, mNetContext, latencyUs,
+-                           resNSendToAiError(ansLen, rcode), event, rr_name, isUidBlocked);
++                           resNSendToAiError(ansLen, rcode), event, rr_name,
++                           isUidBlocked || isTrackerBlocked);
+         }
+         return;
+     }
+@@ -1335,12 +1345,16 @@ void DnsProxyListener::GetHostByNameHandler::run() {
+     NetworkDnsEventReported event;
+     initDnsEvent(&event, mNetContext);
+     const bool isUidBlocked = isUidNetworkingBlocked(mNetContext.uid, mNetContext.dns_netid);
++    bool isTrackerBlocked = false;
+     if (isUidBlocked) {
+         LOG(INFO) << "GetHostByNameHandler::run: network access blocked";
+         rv = EAI_FAIL;
+     } else if (startQueryLimiter(uid)) {
+         const char* name = mName.starts_with('^') ? nullptr : mName.c_str();
+-        if (gResNetdCallbacks.evaluate_domain_name(mNetContext, name)) {
++        if (name != nullptr && isBlockedByTrackerFilter(mName, mNetContext.uid)) {
++            isTrackerBlocked = true;
++            rv = EAI_NODATA;
++        } else if (gResNetdCallbacks.evaluate_domain_name(mNetContext, name)) {
+             rv = resolv_gethostbyname(name, mAf, &hbuf, tmpbuf, sizeof tmpbuf, &mNetContext,
+                                       mClient->getSocket(), &hp, &event);
+             doDns64Synthesis(&rv, &hbuf, tmpbuf, sizeof tmpbuf, &hp, &event);
+@@ -1379,7 +1393,7 @@ void DnsProxyListener::GetHostByNameHandler::run() {
+     std::vector<std::string> ip_addrs;
+     const int total_ip_addr_count = extractGetHostByNameAnswers(hp, &ip_addrs);
+     reportDnsEvent(INetdEventListener::EVENT_GETHOSTBYNAME, mNetContext, latencyUs, rv, event,
+-                   mName, isUidBlocked, ip_addrs, total_ip_addr_count);
++                   mName, isUidBlocked || isTrackerBlocked, ip_addrs, total_ip_addr_count);
+ }
+ 
+ std::string DnsProxyListener::GetHostByNameHandler::threadName() {
+diff --git a/TrackerFilter.cpp b/TrackerFilter.cpp
+new file mode 100644
+index 0000000..e0268c4
+--- /dev/null
++++ b/TrackerFilter.cpp
+@@ -0,0 +1,132 @@
++/*
++ * Copyright (C) 2026 The jellymax-lineage-gsi project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#define LOG_TAG "resolv"
++
++#include "TrackerFilter.h"
++
++#include <errno.h>
++#include <stddef.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/time.h>
++#include <sys/un.h>
++
++#include <atomic>
++#include <chrono>
++
++#include <android-base/logging.h>
++#include <android-base/unique_fd.h>
++
++namespace android::net {
++namespace {
++
++using std::chrono::milliseconds;
++using std::chrono::steady_clock;
++
++// Abstract socket the app listens on. Protocol: "<name>,<uid>\n" -> "block\n" or "pass\n".
++constexpr char kSocketName[] = "foundation.e.advancedprivacy";
++
++// Upper bound for one question. The app normally answers within a few milliseconds.
++constexpr milliseconds kTimeout{1000};
++
++// After a timeout, do not ask again for this long. Otherwise a hung app would slow down every
++// single lookup on the device.
++constexpr milliseconds kBackoff{5000};
++
++std::atomic<int64_t> gSkipUntilMs{0};
++
++int64_t nowMs() {
++    return std::chrono::duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
++}
++
++// Lower-cases |name| and drops the trailing dot. Returns "" for names that must not be sent: a
++// comma or a control character would let an app forge the uid field or a second line.
++std::string normalize(const std::string& name) {
++    std::string out;
++    out.reserve(name.size());
++    for (const char c : name) {
++        if (c <= ' ' || c == ',' || c == 0x7f) return "";
++        out.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
++    }
++    if (!out.empty() && out.back() == '.') out.pop_back();
++    return out;
++}
++
++bool setTimeout(int fd, int option, milliseconds timeout) {
++    const timeval tv = {
++            .tv_sec = static_cast<time_t>(timeout.count() / 1000),
++            .tv_usec = static_cast<suseconds_t>((timeout.count() % 1000) * 1000),
++    };
++    return setsockopt(fd, SOL_SOCKET, option, &tv, sizeof(tv)) == 0;
++}
++
++// Gives up on this question. Backs off if the reason was a timeout.
++bool allow(const char* what) {
++    const int err = errno;
++    if (err == EAGAIN || err == EWOULDBLOCK || err == EINPROGRESS) {
++        gSkipUntilMs = nowMs() + kBackoff.count();
++        LOG(WARNING) << "TrackerFilter: " << what << " timed out, not filtering for "
++                     << kBackoff.count() << " ms";
++    } else if (err != ECONNREFUSED) {  // ECONNREFUSED: the app is not running
++        LOG(WARNING) << "TrackerFilter: " << what << " failed: " << strerror(err);
++    }
++    return false;
++}
++
++}  // namespace
++
++bool isBlockedByTrackerFilter(const std::string& name, uid_t uid) {
++    const std::string host = normalize(name);
++    if (host.empty()) return false;
++    if (nowMs() < gSkipUntilMs) return false;
++
++    const base::unique_fd fd(socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0));
++    if (fd.get() < 0) return allow("socket");
++    // SO_SNDTIMEO also bounds connect(), which blocks while the backlog of the app is full.
++    if (!setTimeout(fd.get(), SO_SNDTIMEO, kTimeout) ||
++        !setTimeout(fd.get(), SO_RCVTIMEO, kTimeout)) {
++        return allow("setsockopt");
++    }
++
++    sockaddr_un addr{};
++    addr.sun_family = AF_UNIX;
++    // sun_path[0] stays '\0': abstract namespace.
++    memcpy(addr.sun_path + 1, kSocketName, sizeof(kSocketName) - 1);
++    const socklen_t addrLen = offsetof(sockaddr_un, sun_path) + sizeof(kSocketName);
++    if (TEMP_FAILURE_RETRY(connect(fd.get(), reinterpret_cast<const sockaddr*>(&addr), addrLen))) {
++        return allow("connect");
++    }
++
++    const std::string request = host + "," + std::to_string(uid) + "\n";
++    const ssize_t sent =
++            TEMP_FAILURE_RETRY(send(fd.get(), request.data(), request.size(), MSG_NOSIGNAL));
++    if (sent < 0) return allow("send");
++    if (static_cast<size_t>(sent) != request.size()) return false;
++
++    // The answer may arrive in pieces.
++    std::string answer;
++    while (answer.size() < sizeof("block") && answer.find('\n') == std::string::npos) {
++        char buf[8];
++        const ssize_t len = TEMP_FAILURE_RETRY(recv(fd.get(), buf, sizeof(buf), 0));
++        if (len < 0) return allow("recv");
++        if (len == 0) break;
++        answer.append(buf, len);
++    }
++    return answer.substr(0, answer.find('\n')) == "block";
++}
++
++}  // namespace android::net
+diff --git a/TrackerFilter.h b/TrackerFilter.h
+new file mode 100644
+index 0000000..a40e61a
+--- /dev/null
++++ b/TrackerFilter.h
+@@ -0,0 +1,31 @@
++/*
++ * Copyright (C) 2026 The jellymax-lineage-gsi project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include <sys/types.h>
++
++#include <string>
++
++namespace android::net {
++
++// Asks the Advanced Privacy app whether |uid| may resolve |name|.
++//
++// Returns true only on an explicit "block". When the app is absent, slow or broken the lookup is
++// allowed, so that a crash of the app can never take down name resolution.
++bool isBlockedByTrackerFilter(const std::string& name, uid_t uid);
++
++}  // namespace android::net
+-- 
+2.43.0
+

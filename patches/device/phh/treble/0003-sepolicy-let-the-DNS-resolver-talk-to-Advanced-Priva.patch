@@ -1,0 +1,23 @@
+From 3e49ce06770bd97dd716aa39a513acde5c1679c0 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 18:14:58 +0100
+Subject: [PATCH] sepolicy: let the DNS resolver talk to Advanced Privacy
+
+---
+ sepolicy/advanced_privacy.te | 4 ++++
+ 1 file changed, 4 insertions(+)
+ create mode 100644 sepolicy/advanced_privacy.te
+
+diff --git a/sepolicy/advanced_privacy.te b/sepolicy/advanced_privacy.te
+new file mode 100644
+index 0000000..17e0787
+--- /dev/null
++++ b/sepolicy/advanced_privacy.te
+@@ -0,0 +1,4 @@
++# The DNS resolver runs inside netd and asks the Advanced Privacy app, over an abstract socket,
++# whether a lookup may proceed. Only apps signed with the platform key qualify: an ordinary app that
++# grabbed the socket name first would otherwise receive every lookup of the device.
++allow netd platform_app_all:unix_stream_socket connectto;
+-- 
+2.43.0
+
