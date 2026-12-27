@@ -155,5 +155,11 @@ phhusson, [3Rr0rExE404](https://github.com/3Rr0rExE404/LineageOS_gsi) (patch set
 setup), [MisterZtr](https://github.com/MisterZtr), [cawilliamson](https://github.com/cawilliamson)
 (Jelly Max camera), [Peter Cai](https://typeblog.net/gsi) (Jelly Max fingerprint reader).
 
-The upstream manifest, patches and key script are downloaded at build time, not copied here.
-Files in this repository: Apache-2.0.
+## License
+
+The files in this repository are under [Apache-2.0](LICENSE), like most of Android and LineageOS.
+That covers the scripts, the manifest and the patches written for the Jelly Max, nothing else.
+
+The upstream manifest, patches and key script are downloaded at build time, not copied here. They,
+and everything else that ends up in an image, keep their own licenses. Some of the TrebleDroid
+and GSI repositories state none.
