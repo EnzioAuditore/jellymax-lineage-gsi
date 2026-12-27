@@ -23,6 +23,7 @@ still Unihertz's, with patch level 2025-10-05.
 | Wi-Fi, Bluetooth | connect |
 | GPS | position from satellites indoors; GPS, GLONASS, Galileo and BeiDou all seen |
 | NFC | reads cards |
+| Rear LEDs | pulse red when a charger is connected |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
 | Push registration | works once *Google device registration* and *Cloud Messaging* are on |
 | Google Maps | runs with microG and shows the position |
@@ -58,4 +59,4 @@ Banks change their checks at any time. Keep a second way to reach your money.
 - Update to a newer patch level (due in January 2027)
 - Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`
   timeout) on two computers, while [mtkclient](https://github.com/bkerler/mtkclient) on Linux could.
-- Notification LED
+- Rear LEDs for notifications

@@ -26,7 +26,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | NFC | reads cards, payments not tested |
 | GPS | works (GPS, GLONASS, Galileo, BeiDou) |
 | VoLTE, 5G | not tested on this build yet |
-| Notification LED | not a goal |
+| Rear LEDs | pulse red while charging, nothing else tried |
 | Play Integrity | not possible, the bootloader stays unlocked |
 | Banking apps (with microG) | Erste and N26 work, Alior starts, Revolut refuses the unlocked bootloader |
 
