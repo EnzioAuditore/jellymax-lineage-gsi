@@ -9,6 +9,8 @@ meant to be rebuilt every month so the Android side of the phone keeps getting s
 This is a GSI: it replaces the system partition only. Kernel, vendor and modem stay Unihertz's.
 Not affiliated with LineageOS or Unihertz.
 
+Plans are in [ROADMAP.md](ROADMAP.md).
+
 ## Hardware status
 
 | Feature | Status |
