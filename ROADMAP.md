@@ -7,7 +7,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 - [ ] **Update without a wipe.** Flash a new build over the old one and check that data,
       fingerprints and apps survive. Everything below relies on this.
-- [ ] **Finish the hardware checks:** telephoto in the LineageOS camera, SMS, GPS, VoLTE, 5G,
+- [ ] **Finish the hardware checks:** SMS, GPS, VoLTE, 5G,
       NFC payments.
 - [ ] **microG check:** install microG and F-Droid from the Treble settings, run the microG
       self-check, try push messages and banking apps.

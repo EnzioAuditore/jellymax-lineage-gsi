@@ -17,7 +17,7 @@ Plans are in [ROADMAP.md](ROADMAP.md).
 |---|---|
 | Fingerprint reader | works |
 | Main and front camera | detected, photos not tested on this build yet |
-| Telephoto camera | works; shown to all apps and in the LineageOS camera from the next build on |
+| Telephoto camera | works, also in the LineageOS camera |
 | Calls | work without extra steps |
 | Mobile data | works, off by default after the first boot |
 | Wi-Fi, Bluetooth | work |
