@@ -1,0 +1,27 @@
+From dd98a4d8b997ab7ab356c83a5a6e0ada5b36f210 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 17:15:19 +0100
+Subject: [PATCH] product.prop: show the telephoto camera of the Jelly Max to
+ all apps
+
+LineageOS only shows camera ids 2 and up to the apps in
+vendor.camera.aux.packagelist, and the Jelly Max needs "*" there for its HAL.
+---
+ product.prop | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/product.prop b/product.prop
+index 1a1010b..7b78d89 100644
+--- a/product.prop
++++ b/product.prop
+@@ -29,3 +29,7 @@ ro.lmk.delay_monitors_until_boot=false
+ # Unihertz Jelly Max: the fingerprint HAL registers its sensor as "virtual", and
+ # Android skips such sensors. Same switch as in Treble settings > Misc features.
+ persist.sys.phh.virtual_sensors_are_real=1
++
++# Unihertz Jelly Max: let every app see the telephoto camera. LineageOS hides extra
++# cameras otherwise. Same switch as "Expose Aux cameras" in the Treble settings.
++persist.sys.phh.include_all_cameras=true
+-- 
+2.43.0
+

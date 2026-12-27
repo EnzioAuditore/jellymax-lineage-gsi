@@ -3,24 +3,23 @@
 Build scripts for an unofficial LineageOS image for the Jelly Max (MT6878, `g78v78c2k`),
 meant to be rebuilt every month so the Android side of the phone keeps getting security patches.
 
-> **Status: not tested on hardware yet.** The patches apply to the pinned sources. No image
-> has been built or booted so far.
+> **Status:** the first build (2026-12-27, patch level 2026-12-01) boots and works on a Jelly Max
+> EEA with stock V01.00.07 underneath.
 
 This is a GSI: it replaces the system partition only. Kernel, vendor and modem stay Unihertz's.
 Not affiliated with LineageOS or Unihertz.
 
 ## Hardware status
 
-| Feature | Goal | Status |
-|---|---|---|
-| Fingerprint reader | required | patch included and switched on, untested |
-| Main rear camera | required | untested |
-| Telephoto (3.4x) camera | required | patches included, untested |
-| Front camera | required | untested |
-| Calls, VoLTE, SMS, 5G data | required | untested |
-| Wi-Fi, Bluetooth, GPS, NFC | required | untested |
-| Notification LED | not a goal | |
-| Play Integrity | not possible | the bootloader stays unlocked |
+| Feature | Status |
+|---|---|
+| Fingerprint reader | not tested on this build yet, works on another GSI |
+| Main and front camera | detected, photos not tested on this build yet |
+| Telephoto camera | works; shown to all apps and in the LineageOS camera from the next build on |
+| Calls | work without extra steps |
+| VoLTE, SMS, mobile data, Bluetooth, NFC, GPS | not tested on this build yet |
+| Notification LED | not a goal |
+| Play Integrity | not possible, the bootloader stays unlocked |
 
 ## Building
 

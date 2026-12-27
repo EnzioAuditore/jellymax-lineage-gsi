@@ -65,9 +65,10 @@ cmd_patch() {
     if grep '### FAILED' "$log" >&2; then
         die "the patches above did not apply. See 'When patches stop applying' in README.md"
     fi
-    for p in "$HERE"/patches/device_phh_treble/*.patch; do
-        git -C device/phh/treble am "$p"
-    done
+    # patches/<path in the source tree>/*.patch
+    while IFS= read -r p; do
+        git -C "$(dirname "$p")" am "$HERE/patches/$p"
+    done < <(cd "$HERE/patches" && find . -name '*.patch' | sort)
     touch .jellymax-patched
 }
 

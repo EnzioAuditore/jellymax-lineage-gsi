@@ -1,0 +1,27 @@
+From bc0955fab23cc0d32a68b5dea051be18e04c471b Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 17:15:17 +0100
+Subject: [PATCH] Aperture: show the telephoto camera of the Jelly Max
+
+The phone exposes it as a separate camera device, which the lens selector
+skips unless config_enableAuxCameras is set.
+---
+ app/src/main/res/values/config.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/src/main/res/values/config.xml b/app/src/main/res/values/config.xml
+index 72cd4c7..763b405 100644
+--- a/app/src/main/res/values/config.xml
++++ b/app/src/main/res/values/config.xml
+@@ -5,7 +5,7 @@
+ -->
+ <resources>
+     <!-- Enable auxiliary cameras selector. -->
+-    <bool name="config_enableAuxCameras">false</bool>
++    <bool name="config_enableAuxCameras">true</bool>
+ 
+     <!-- List of ID of auxiliary cameras that must be ignored by the app. -->
+     <string-array name="config_ignoredAuxCameraIds">
+-- 
+2.43.0
+
