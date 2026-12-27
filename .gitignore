@@ -1,5 +1,6 @@
 src/
 dist/
+AdvancedPrivacy/
 *.pk8
 *.pem
 *.x509.pem
