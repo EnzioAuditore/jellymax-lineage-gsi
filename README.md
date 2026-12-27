@@ -22,11 +22,11 @@ Plans are in [ROADMAP.md](ROADMAP.md).
 | Mobile data | works, off by default after the first boot |
 | Wi-Fi, Bluetooth | work |
 | NFC | reads cards, payments not tested |
-| GPS | works |
+| GPS | works (GPS, GLONASS, Galileo, BeiDou) |
 | VoLTE, 5G | not tested on this build yet |
 | Notification LED | not a goal |
 | Play Integrity | not possible, the bootloader stays unlocked |
-| Banking apps (with microG) | Erste and N26 work, Revolut refuses the unlocked bootloader |
+| Banking apps (with microG) | Erste and N26 work, Alior starts, Revolut refuses the unlocked bootloader |
 
 ## Building
 

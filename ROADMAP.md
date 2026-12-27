@@ -9,7 +9,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
       (2026-12-27, same LineageOS branch and patch level).
 - [ ] **Finish the hardware checks:** VoLTE, 5G, NFC payments.
 - [ ] **microG check:** installs from the Treble settings and passes its self-check, except for the
-      optional Services Framework proxy. Erste and N26 work, Revolut
+      optional Services Framework proxy. Erste, N26 and Alior run, Revolut
       does not. Push messages still to be tried.
 
 ## Next
