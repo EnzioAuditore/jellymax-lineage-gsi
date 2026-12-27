@@ -18,11 +18,11 @@ Plans are in [ROADMAP.md](ROADMAP.md).
 | Fingerprint reader | works |
 | Main and front camera | detected, photos not tested on this build yet |
 | Telephoto camera | works, also in the LineageOS camera |
-| Calls | work without extra steps |
+| Calls, SMS | work without extra steps |
 | Mobile data | works, off by default after the first boot |
 | Wi-Fi, Bluetooth | work |
 | NFC | reads cards, payments not tested |
-| VoLTE, 5G, SMS, GPS | not tested on this build yet |
+| VoLTE, 5G, GPS | not tested on this build yet |
 | Notification LED | not a goal |
 | Play Integrity | not possible, the bootloader stays unlocked |
 | Banking apps (with microG) | Erste and N26 work, Revolut refuses the unlocked bootloader |
