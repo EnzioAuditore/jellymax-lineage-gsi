@@ -13,11 +13,13 @@ Not affiliated with LineageOS or Unihertz.
 
 | Feature | Status |
 |---|---|
-| Fingerprint reader | not tested on this build yet, works on another GSI |
+| Fingerprint reader | works |
 | Main and front camera | detected, photos not tested on this build yet |
 | Telephoto camera | works; shown to all apps and in the LineageOS camera from the next build on |
 | Calls | work without extra steps |
-| VoLTE, SMS, mobile data, Bluetooth, NFC, GPS | not tested on this build yet |
+| Mobile data | works, off by default after the first boot |
+| Wi-Fi, Bluetooth | work |
+| VoLTE, 5G, SMS, NFC, GPS | not tested on this build yet |
 | Notification LED | not a goal |
 | Play Integrity | not possible, the bootloader stays unlocked |
 
