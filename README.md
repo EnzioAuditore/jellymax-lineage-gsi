@@ -124,6 +124,18 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
 
 Monthly updates: step 3 only, no wipe, as long as the keys are the same.
 
+### microG and F-Droid
+
+Not in the image. Open the Treble settings and choose *microG*, *Install microG and F-Droid*:
+
+```bash
+adb shell am start -n me.phh.treble.app/.SettingsActivity
+```
+
+Push messages are off after that. In the microG settings turn on *Google device registration*
+first, then *Cloud Messaging*, which cannot be switched on before it. Do this before installing
+messengers and banking apps: they register for push when they start.
+
 ## Kernel
 
 The stock kernel is a Google GKI build (`6.1.145-android14-11`). Google keeps releasing
