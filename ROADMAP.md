@@ -21,11 +21,10 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
    - [ ] build the app from source, without a crash reporting key
    - [ ] test on the phone, including with the app killed or hung
    - Not planned: fake location. It needs changes to the framework and to microG.
-2. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
-   Find out what the image contacts first, then choose replacements.
-3. **Updates over the air** from the releases of this repository. Open questions: how to write
+2. **Updates over the air** from the releases of this repository. Open questions: how to write
    the system partition safely on this phone, and how to go back when a build does not boot.
-
+3. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
+   Find out what the image contacts first, then choose replacements.
 4. **Face unlock as a build option**, off by default
    - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
    - It needs closed Megvii libraries. They are not part of this repository or of the published
