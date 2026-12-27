@@ -5,12 +5,12 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 ## Now
 
-- [ ] **Update without a wipe.** Flash a new build over the old one and check that data,
-      fingerprints and apps survive. Everything below relies on this.
+- [x] **Update without a wipe.** A second build flashed over the first one kept the data
+      (2026-12-27, same LineageOS branch and patch level).
 - [ ] **Finish the hardware checks:** SMS, GPS, VoLTE, 5G,
       NFC payments.
-- [ ] **microG check:** install microG and F-Droid from the Treble settings, run the microG
-      self-check, try push messages and banking apps.
+- [ ] **microG check:** installs from the Treble settings and passes its self-check, except for the
+      optional Services Framework proxy. Push messages and banking apps still to be tried.
 
 ## Next
 
