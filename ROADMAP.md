@@ -33,6 +33,9 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - **Newer GKI kernel** (6.1.182 or later) together with the matching `system_dlkm`.
 - **TWRP** based on the phone's own `vendor_boot`.
 - **Backups:** check that Seedvault can write to a Nextcloud server.
+- **Face unlock**, as an option for people who build their own image. The code exists for older
+  LineageOS GSIs and needs porting to Android 17. It relies on closed Megvii libraries, so it
+  stays out of the images published here.
 
 ## Not planned
 
