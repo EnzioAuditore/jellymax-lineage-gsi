@@ -39,7 +39,7 @@ All with microG, without root and without Play Integrity workarounds.
 |---|---|
 | Erste (Poland) | works; contactless BLIK could only be activated after Cloud Messaging was on |
 | N26 | works |
-| Alior Bank | starts, not used further yet |
+| Alior Bank | works, activated on this phone |
 | Revolut | does not work, refuses the unlocked bootloader |
 
 Banks change their checks at any time. Keep a second way to reach your money.

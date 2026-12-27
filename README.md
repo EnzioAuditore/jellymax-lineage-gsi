@@ -28,7 +28,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | VoLTE, 5G | not tested on this build yet |
 | Rear LEDs | pulse red while charging, nothing else tried |
 | Play Integrity | not possible, the bootloader stays unlocked |
-| Banking apps (with microG) | Erste and N26 work, Alior starts, Revolut refuses the unlocked bootloader |
+| Banking apps (with microG) | Erste, N26 and Alior work, Revolut refuses the unlocked bootloader |
 
 Details and the list of tried apps are in [TESTED.md](TESTED.md).
 
