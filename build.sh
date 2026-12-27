@@ -51,6 +51,9 @@ cmd_sync() {
     fi
     rm -f "$SRC/.jellymax-patched"
     repo sync --force-sync --optimized-fetch --no-tags --no-clone-bundle --prune -j"$SYNC_JOBS"
+    # Exact revision of every project, to be able to reproduce this build. Taken before patching:
+    # afterwards patched projects sit on local commits that nobody else can fetch.
+    repo manifest -r -o "$SRC/.repo/jellymax-revisions.xml"
 }
 
 cmd_patch() {
@@ -87,6 +90,7 @@ cmd_image() {
     [ -e "$SRC/.jellymax-patched" ] || die "tree is not patched, run: $0 patch"
     [ -e "$SRC/vendor/lineage-priv/keys/platform.pk8" ] ||
         die "no signing keys, run: $0 keys (or restore your backup to $SRC/vendor/lineage-priv/keys)"
+    [ -s "$SRC/.repo/jellymax-revisions.xml" ] || die "no list of revisions, run: $0 sync"
     cd "$SRC"
 
     local ram cpus jobs spl name img
@@ -119,8 +123,7 @@ cmd_image() {
     mkdir -p "$DIST"
     cp "$img" "$DIST/$name.img"
     xz -T0 -f "$DIST/$name.img"
-    # Exact revision of every project, to be able to reproduce this build
-    repo manifest -r -o "$DIST/$name.manifest.xml"
+    cp .repo/jellymax-revisions.xml "$DIST/$name.manifest.xml"
     (cd "$DIST" && sha256sum "$name.img.xz" > "$name.img.xz.sha256")
     echo
     echo "Done: $DIST/$name.img.xz"
