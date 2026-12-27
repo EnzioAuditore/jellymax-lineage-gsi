@@ -1,0 +1,61 @@
+# What has been tested
+
+One phone, one owner, normal use. Expect differences on the non-EEA model, on other stock versions
+and with other carriers. Reports are welcome as issues: please add your stock version and the
+build date.
+
+**Phone:** Unihertz Jelly Max EEA, stock V01.00.07 underneath, bootloader unlocked, not rooted.
+**Image:** `lineage-24.0-20261227`, Android 17, patch level 2026-12-01. The vendor partition is
+still Unihertz's, with patch level 2025-10-05.
+**Tested on:** 2026-12-27.
+
+## Works
+
+| What | How it was checked |
+|---|---|
+| Boot, first setup | after a data wipe, coming from another GSI |
+| Update without a wipe | second build flashed over the first, data kept; both had the same patch level |
+| Fingerprint reader | enrolled and used to unlock |
+| Telephoto camera | in the LineageOS camera and in another app, with the main lens covered |
+| Calls | sound in both directions, no extra app or setting |
+| SMS | works |
+| Mobile data | works, has to be switched on after the first boot |
+| Wi-Fi, Bluetooth | connect |
+| GPS | position from satellites indoors; GPS, GLONASS, Galileo and BeiDou all seen |
+| NFC | reads cards |
+| microG, F-Droid | installed from the Treble settings, microG self-check passes |
+| Push registration | works once *Google device registration* and *Cloud Messaging* are on |
+| Google Maps | runs with microG and shows the position |
+
+The microG self-check leaves two boxes empty: the Services Framework proxy, which is an old
+optional part, and the permission for work profiles.
+
+## Apps that are picky about the phone
+
+All with microG, without root and without Play Integrity workarounds.
+
+| App | Result |
+|---|---|
+| Erste (Poland) | works; contactless BLIK could only be activated after Cloud Messaging was on |
+| N26 | works |
+| Alior Bank | starts, not used further yet |
+| Revolut | does not work, refuses the unlocked bootloader |
+
+Banks change their checks at any time. Keep a second way to reach your money.
+
+## Does not work
+
+- Anything that needs Play Integrity to pass, such as Google Wallet payments. Not tried, but the
+  unlocked bootloader rules it out.
+- `adb root` drops the USB connection and does not survive plugging the cable in again.
+
+## Not tested yet
+
+- Paying at a terminal
+- VoLTE and 5G
+- Photo and video quality, front camera beyond being detected
+- Battery life
+- Update to a newer patch level (due in January 2027)
+- Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`
+  timeout) on two computers, while [mtkclient](https://github.com/bkerler/mtkclient) on Linux could.
+- Notification LED
