@@ -60,6 +60,8 @@ cmd_patch() {
     need_tree
     cd "$SRC"
     [ ! -e .jellymax-patched ] || die "tree is already patched, run: $0 sync"
+    [ -s "$HERE/AdvancedPrivacy/AdvancedPrivacy.apk" ] ||
+        die "no AdvancedPrivacy/AdvancedPrivacy.apk, run build-advanced-privacy.sh first"
     mkdir -p "$DIST"
     local log="$DIST/patch.log" p
     bash patches/apply-patches.sh . 2>&1 | tee "$log"
@@ -72,6 +74,8 @@ cmd_patch() {
     while IFS= read -r p; do
         git -C "$(dirname "$p")" am "$HERE/patches/$p"
     done < <(cd "$HERE/patches" && find . -name '*.patch' | sort)
+    mkdir -p vendor/jellymax
+    cp "$HERE"/vendor/jellymax/* "$HERE/AdvancedPrivacy/AdvancedPrivacy.apk" vendor/jellymax/
     touch .jellymax-patched
 }
 
@@ -124,6 +128,13 @@ cmd_image() {
     cp "$img" "$DIST/$name.img"
     xz -T0 -f "$DIST/$name.img"
     cp .repo/jellymax-revisions.xml "$DIST/$name.manifest.xml"
+    # Advanced Privacy is GPL-3.0: keep its exact source next to the image
+    {
+        echo "Advanced Privacy, GPL-3.0, https://gitlab.e.foundation/e/os/advanced-privacy"
+        echo "Revision: $(cat "$HERE/AdvancedPrivacy/SOURCE_REVISION")"
+        echo "Changes made for this image:"
+        cat "$HERE/AdvancedPrivacy/changes.diff"
+    } > "$DIST/$name.advanced-privacy.txt"
     (cd "$DIST" && sha256sum "$name.img.xz" > "$name.img.xz.sha256")
     echo
     echo "Done: $DIST/$name.img.xz"

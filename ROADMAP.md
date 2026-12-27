@@ -18,7 +18,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
    - [x] DNS resolver hook that asks the app about every name and fails open
    - [x] SELinux rule that admits only apps signed with the platform key
    - [ ] build the whole image with both
-   - [ ] build the app from source, without a crash reporting key
+   - [x] build the app from source, without a crash reporting key
    - [ ] test on the phone, including with the app killed or hung
    - Not planned: fake location. It needs changes to the framework and to microG.
 2. **Updates over the air** from the releases of this repository. Open questions: how to write

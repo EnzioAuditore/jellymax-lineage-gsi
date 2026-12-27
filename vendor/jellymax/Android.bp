@@ -1,0 +1,15 @@
+// Advanced Privacy from /e/OS, built by build-advanced-privacy.sh.
+//
+// The platform key gives it every signature permission it asks for and puts it in the SELinux
+// domain that the DNS resolver may talk to. It is deliberately not a privileged app: those need
+// an allowlist, and a single permission missing there keeps the phone from booting.
+android_app_import {
+    name: "AdvancedPrivacy",
+    apk: "AdvancedPrivacy.apk",
+    certificate: "platform",
+    system_ext_specific: true,
+    enforce_uses_libs: false,
+    dex_preopt: {
+        enabled: false,
+    },
+}
