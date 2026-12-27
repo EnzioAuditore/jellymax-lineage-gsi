@@ -128,6 +128,11 @@ cmd_image() {
     cp "$img" "$DIST/$name.img"
     xz -T0 -f "$DIST/$name.img"
     cp .repo/jellymax-revisions.xml "$DIST/$name.manifest.xml"
+    # What this image was built from, for the release notes
+    {
+        echo "commit=$(git -C "$HERE" describe --always --abbrev=40 --match='' --dirty)"
+        echo "patch_level=$spl"
+    } > "$DIST/$name.build-info"
     # Advanced Privacy is GPL-3.0: keep its exact source next to the image
     {
         echo "Advanced Privacy, GPL-3.0, https://gitlab.e.foundation/e/os/advanced-privacy"
