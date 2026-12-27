@@ -10,7 +10,8 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - [ ] **Finish the hardware checks:** SMS, GPS, VoLTE, 5G,
       NFC payments.
 - [ ] **microG check:** installs from the Treble settings and passes its self-check, except for the
-      optional Services Framework proxy. Push messages and banking apps still to be tried.
+      optional Services Framework proxy. Erste and N26 work, Revolut
+      does not. Push messages still to be tried.
 
 ## Next
 

@@ -25,6 +25,7 @@ Plans are in [ROADMAP.md](ROADMAP.md).
 | VoLTE, 5G, SMS, GPS | not tested on this build yet |
 | Notification LED | not a goal |
 | Play Integrity | not possible, the bootloader stays unlocked |
+| Banking apps (with microG) | Erste and N26 work, Revolut refuses the unlocked bootloader |
 
 ## Building
 
