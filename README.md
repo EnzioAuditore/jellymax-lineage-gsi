@@ -19,7 +19,8 @@ Not affiliated with LineageOS or Unihertz.
 | Calls | work without extra steps |
 | Mobile data | works, off by default after the first boot |
 | Wi-Fi, Bluetooth | work |
-| VoLTE, 5G, SMS, NFC, GPS | not tested on this build yet |
+| NFC | reads cards, payments not tested |
+| VoLTE, 5G, SMS, GPS | not tested on this build yet |
 | Notification LED | not a goal |
 | Play Integrity | not possible, the bootloader stays unlocked |
 
