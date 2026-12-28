@@ -159,6 +159,20 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
 
 Monthly updates: steps 3 and 4 only, then `fastboot reboot`, no wipe, as long as the keys are the same.
 
+### Updates over the air
+
+**Being tested, not part of any release yet.** *Treble settings*, *Updater* downloads the image and
+writes it to a second copy of the system in `/data`. The system partition stays as you flashed it.
+
+- The list of updates is signed, and the image is checked again after it has been written.
+- If a new system does not finish booting twice in a row, the phone goes back to the previous one.
+  A hanging boot is restarted after seven minutes.
+- While the phone runs from such a copy, `fastboot flash system` has no visible effect. Choose
+  *Delete OTA files* in the updater first.
+
+For your own images: `./ota-list.sh key` once, set `OTA_URL` in `pins.env`, commit `ota/`, build, and
+run `./ota-list.sh offer` for every release. Without a key the build has no updater.
+
 ### microG and F-Droid
 
 Not in the image. Open the Treble settings and choose *microG*, *Install microG and F-Droid*:

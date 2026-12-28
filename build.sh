@@ -76,6 +76,13 @@ cmd_patch() {
     done < <(cd "$HERE/patches" && find . -name '*.patch' | sort)
     mkdir -p vendor/jellymax
     cp "$HERE"/vendor/jellymax/* "$HERE/AdvancedPrivacy/AdvancedPrivacy.apk" vendor/jellymax/
+    # Updates over the air: the image trusts one key and asks one address. Without a key there is
+    # no updater in the image.
+    if [ -s "$HERE/ota/ota_key.der" ]; then
+        mkdir -p treble_app/app/src/main/res/raw
+        cp "$HERE/ota/ota_key.der" treble_app/app/src/main/res/raw/
+        echo "PRODUCT_SYSTEM_PROPERTIES += ro.system.ota.json_url=$OTA_URL" > vendor/jellymax/ota.mk
+    fi
     touch .jellymax-patched
 }
 
@@ -97,7 +104,7 @@ cmd_image() {
     [ -s "$SRC/.repo/jellymax-revisions.xml" ] || die "no list of revisions, run: $0 sync"
     cd "$SRC"
 
-    local ram cpus jobs spl name img
+    local ram cpus jobs spl name img prop
     ram=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
     cpus=$(nproc)
     jobs=$(( cpus < ram / 8 ? cpus : ram / 8 ))
@@ -122,7 +129,8 @@ cmd_image() {
     set -eu
     [ -s "$img" ] || die "no image at $img"
 
-    spl=$(sed -n 's/^ro.build.version.security_patch=//p' "$(dirname "$img")/system/build.prop" | head -1)
+    prop="$(dirname "$img")/system/build.prop"
+    spl=$(sed -n 's/^ro.build.version.security_patch=//p' "$prop" | head -1)
     name="lineage-24.0-$(date +%Y%m%d)-UNOFFICIAL-jellymax-gsi"
     mkdir -p "$DIST"
     cp "$img" "$DIST/$name.img"
@@ -132,6 +140,11 @@ cmd_image() {
     {
         echo "commit=$(git -C "$HERE" describe --always --abbrev=40 --match='' --dirty)"
         echo "patch_level=$spl"
+        # For ota-list.sh
+        echo "build_date=$(sed -n 's/^ro.system.build.date.utc=//p' "$prop" | head -1)"
+        echo "variant=$(sed -n 's/^ro.build.flavor=//p' "$prop" | head -1 | sed 's/-user\(debug\)\?$//')"
+        echo "raw_size=$(stat -c %s "$img")"
+        echo "raw_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
     } > "$DIST/$name.build-info"
     # Advanced Privacy is GPL-3.0: keep its exact source next to the image
     {

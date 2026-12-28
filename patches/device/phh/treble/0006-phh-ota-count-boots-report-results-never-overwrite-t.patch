@@ -1,0 +1,348 @@
+From fd9b4991b53fbcd775bb222a605839693c23a3b1 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:13:13 +0100
+Subject: [PATCH] phh-ota: count boots, report results, never overwrite the
+ running copy
+
+- A new system gets two boots. Once one completes it is marked as good. If a
+  boot hangs for seven minutes, phh-ota-guard.sh restarts the phone, and init
+  goes back to the previous system after the second one.
+- The next copy is chosen from the one that is running, not from the one that
+  is set for the next boot. Installing twice without a reboot overwrote the
+  running system.
+- Clean up once per boot, not again when only the framework restarts, which
+  deleted an update that was waiting for its first boot.
+- Report success or failure in sys.phh.ota.result, instead of going on after
+  a failed allocation.
+
+Needs the matching change in system/core.
+---
+ base.mk                |   1 +
+ ota/phh-ota-guard.sh   |  25 +++++
+ ota/phh-ota.cpp        | 209 ++++++++++++++++++++++++++---------------
+ ota/phh-ota.rc         |  11 +++
+ sepolicy/file_contexts |   1 +
+ 5 files changed, 170 insertions(+), 77 deletions(-)
+ create mode 100755 ota/phh-ota-guard.sh
+
+diff --git a/base.mk b/base.mk
+index 15b2103..39c0cab 100644
+--- a/base.mk
++++ b/base.mk
+@@ -70,6 +70,7 @@ PRODUCT_COPY_FILES += \
+     device/phh/treble/rw-system.sh:system/bin/rw-system.sh \
+     device/phh/treble/phh-on-boot.sh:system/bin/phh-on-boot.sh \
+     device/phh/treble/phh-boot-adb.sh:system/bin/phh-boot-adb.sh \
++    device/phh/treble/ota/phh-ota-guard.sh:system/bin/phh-ota-guard.sh \
+     device/phh/treble/power-mode-monitor.sh:system/bin/power-mode-monitor.sh \
+     device/phh/treble/phh-root.sh:system/bin/phh-root.sh \
+     device/phh/treble/phh-on-data.sh:system/bin/phh-on-data.sh \
+diff --git a/ota/phh-ota-guard.sh b/ota/phh-ota-guard.sh
+new file mode 100755
+index 0000000..caf2b5a
+--- /dev/null
++++ b/ota/phh-ota-guard.sh
+@@ -0,0 +1,25 @@
++#!/system/bin/sh
++# A freshly installed system that hangs would sit there until somebody holds the power button.
++# Restart it instead: init counts the boots and goes back to the previous system by itself.
++
++BOOT_TIMEOUT=420
++
++[ -n "$PHH_OTA_SLOT" ] || exit 0
++case "$(cat /metadata/phh/state 2>/dev/null)" in
++    [0-9]*) ;;
++    *) exit 0 ;;
++esac
++
++i=0
++while [ "$i" -lt "$BOOT_TIMEOUT" ]; do
++    [ "$(getprop sys.boot_completed)" = 1 ] && exit 0
++    sleep 1
++    i=$((i + 1))
++done
++
++echo "phh-ota-guard: boot not completed after ${BOOT_TIMEOUT}s, restarting" > /dev/kmsg
++sync
++setprop sys.powerctl reboot,phh-ota
++# init itself may be stuck
++sleep 60
++echo b > /proc/sysrq-trigger
+diff --git a/ota/phh-ota.cpp b/ota/phh-ota.cpp
+index 895a897..b2d1a7c 100644
+--- a/ota/phh-ota.cpp
++++ b/ota/phh-ota.cpp
+@@ -9,20 +9,137 @@
+ #include <fcntl.h>
+ #include <libfiemap/image_manager.h>
+ #include <android-base/file.h>
++#include <android-base/properties.h>
++#include <android-base/strings.h>
+ 
+ using namespace std::chrono_literals;
+ using namespace std::string_literals;
+ using android::fiemap::IImageManager;
+ 
++// See setupPhhOta() in system/core/init/selinux.cpp for the files in /metadata/phh
++static const std::string kStateDir = "/metadata/phh/";
++// Outcome of the last command, for the updater
++static const std::string kResultProp = "sys.phh.ota.result";
+ 
+-std::string getNextSlot() {
+-    std::string current_slot;
+-    std::string next_slot = "a";
+-    if(android::base::ReadFileToString("/metadata/phh/img", &current_slot) &&
+-        current_slot.c_str()[0] == 'a') {
+-            next_slot = "b";
++// The copy we are running from, set by init. "" when running from the system partition.
++static std::string getCurrentSlot() {
++    const char* slot = getenv("PHH_OTA_SLOT");
++    return slot ? slot : "";
++}
++
++// Not taken from /metadata/phh/img: that already names the next copy once an update is
++// installed, and the copy in use must never be overwritten.
++static std::string getNextSlot() {
++    return getCurrentSlot() == "a" ? "b" : "a";
++}
++
++static std::string imageName(const std::string& slot) {
++    return "system_otaphh_" + slot;
++}
++
++static std::string readState(const std::string& name) {
++    std::string value;
++    if (!android::base::ReadFileToString(kStateDir + name, &value)) return "";
++    return android::base::Trim(value);
++}
++
++static bool writeState(const std::string& name, const std::string& value) {
++    android::base::unique_fd fd(open((kStateDir + name).c_str(),
++                O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600));
++    return fd != -1 && android::base::WriteStringToFd(value, fd) && fsync(fd) == 0;
++}
++
++static int finish(const std::string& command, bool ok) {
++    fprintf(stderr, "%s %s\n", command.c_str(), ok ? "succeeded" : "failed");
++    android::base::SetProperty(kResultProp, command + (ok ? ":ok" : ":failed"));
++    return ok ? 0 : 1;
++}
++
++static void deleteImage(IImageManager* imgManager, const std::string& slot) {
++    const std::string name = imageName(slot);
++    if (!imgManager->BackingImageExists(name)) return;
++    imgManager->UnmapImageIfExists(name);
++    imgManager->DeleteBackingImage(name);
++}
++
++static bool newSlot(IImageManager* imgManager) {
++    // The updater takes this node as the sign that there is somewhere to write to
++    unlink("/dev/phh-ota");
++
++    const std::string slot = getNextSlot();
++    const std::string name = imageName(slot);
++
++    // An update that was installed but not booted yet is about to be overwritten
++    if (readState("img") == slot) {
++        const std::string current = getCurrentSlot();
++        if (current.empty()) {
++            if (unlink((kStateDir + "img").c_str()) != 0) return false;
++        } else if (!writeState("img", current) || !writeState("state", "ok")) {
++            return false;
++        }
+     }
+-    return next_slot;
++
++    deleteImage(imgManager, slot);
++    auto backRes = imgManager->CreateBackingImage(name, 4*1024*1024*1024LL, IImageManager::CREATE_IMAGE_DEFAULT, nullptr);
++    if (!backRes.is_ok()) return false;
++
++    std::string blockDev;
++    if (!imgManager->MapImageDevice(name, 0ms, &blockDev)) return false;
++    printf("%s\n", blockDev.c_str());
++
++    struct stat sb = {};
++    bool found = false;
++    for (int i = 0; i < 10 && !found; i++) {
++        found = stat(blockDev.c_str(), &sb) == 0;
++        if (!found) sleep(1);
++    }
++    if (!found || !S_ISBLK(sb.st_mode)) return false;
++
++    if (mknod("/dev/phh-ota", 0660 | S_IFBLK, makedev(major(sb.st_rdev), minor(sb.st_rdev))) != 0) return false;
++    chmod("/dev/phh-ota", 0660);
++    // Allow system uid to write there
++    chown("/dev/phh-ota", 0, 1000);
++    const char *dstContext = "u:object_r:phhota_dev:s0";
++    setxattr("/dev/phh-ota", "security.selinux", dstContext, strlen(dstContext), 0);
++    return true;
++}
++
++static bool switchSlot(IImageManager* imgManager) {
++    const std::string slot = getNextSlot();
++    if (!imgManager->BackingImageExists(imageName(slot))) return false;
++
++    const std::string current = getCurrentSlot();
++    mkdir("/metadata/phh", 0700);
++    // img last: without it nothing changes
++    return writeState("prev", current.empty() ? "none" : current) &&
++        writeState("state", "0") &&
++        writeState("img", slot);
++}
++
++// Runs when a boot has completed
++static bool booted(IImageManager* imgManager) {
++    // sys.boot_completed is also set again when only the framework restarts. By then an update
++    // may be waiting for the next boot, which must stay as it is.
++    if (android::base::GetProperty("sys.phh.ota.booted", "") == "1") return true;
++    android::base::SetProperty("sys.phh.ota.booted", "1");
++
++    const std::string current = getCurrentSlot();
++    if (current.empty()) {
++        // Running from the system partition although a copy was chosen: it could not be mounted
++        if (!readState("img").empty()) {
++            unlink((kStateDir + "img").c_str());
++            writeState("state", "reverted");
++        }
++        deleteImage(imgManager, "a");
++        deleteImage(imgManager, "b");
++    } else {
++        if (readState("state") != "reverted" && !writeState("state", "ok")) return false;
++        deleteImage(imgManager, getNextSlot());
++    }
++    if (readState("state") == "reverted") {
++        android::base::SetProperty("sys.phh.ota.reverted", "1");
++    }
++    return true;
+ }
+ 
+ int main(int argc, char **argv) {
+@@ -31,80 +148,18 @@ int main(int argc, char **argv) {
+ 	mkdir("/data/gsi/phh", 0771);
+ 	chown("/data/gsi/phh", 0, 1000);
+ 
++	const std::string command = argc >= 2 ? argv[1] : "";
+ 	auto imgManager = IImageManager::Open("phh", 0ms);
+-	if(argc>=2 && strcmp(argv[1], "unmap") == 0) {
+-		fprintf(stderr, "Unmapping backing image returned %s\n", imgManager->UnmapImageDevice("system_otaphh_a") ? "true" : "false");
+-		fprintf(stderr, "Unmapping backing image returned %s\n", imgManager->UnmapImageDevice("system_otaphh_b") ? "true" : "false");
+-		return 0;
+-	}
+-	if(argc>=2 && strcmp(argv[1], "switch-slot") == 0) {
+-		std::string next_slot = getNextSlot();
+-		mkdir("/metadata/phh", 0700);
+-		android::base::WriteStringToFile(next_slot, "/metadata/phh/img");
+-		return 0;
+-	}
+-	if(argc>=2 && strcmp(argv[1], "new-slot") == 0) {
+-		std::string next_slot = getNextSlot();
+-
+-		std::string imageName = "system_otaphh_"s + next_slot;
+-
+-		fprintf(stderr, "Unmapping backing image returned %s\n", imgManager->UnmapImageDevice(imageName) ? "true" : "false");
+-		fprintf(stderr, "Deleting backing image returned %s\n", imgManager->DeleteBackingImage(imageName) ? "true" : "false");
+-		auto backRes = imgManager->CreateBackingImage(imageName, 4*1024*1024*1024LL, IImageManager::CREATE_IMAGE_DEFAULT, nullptr);
+-		if(backRes.is_ok()) {
+-			fprintf(stderr, "Creating system image succeeded\n");
+-		} else {
+-			fprintf(stderr, "Creating system image failed\n");
+-			return -1;
+-		}
+-
+-		std::string blockDev;
+-		fprintf(stderr, "Mapping backing image returned %s\n", imgManager->MapImageDevice(imageName, 0ms, &blockDev) ? "true" : "false");
+-		fprintf(stderr, "blockdev is %s\n", blockDev.c_str());
+-		printf("%s\n", blockDev.c_str());
+-
+-		struct stat sb;
+-		for(int i=0; i<10; i++) {
+-			if(!stat(blockDev.c_str(), &sb)) break;
+-			sleep(1);
+-		}
+-
+-		if(!S_ISBLK(sb.st_mode)) {
+-			fprintf(stderr, "blockDev wasn't block dev\n");
+-			return -1;
+-		}
+-
+-		unlink("/dev/phh-ota");
+-		mknod("/dev/phh-ota", 0664 | S_IFBLK, makedev(major(sb.st_rdev), minor(sb.st_rdev)));
+-		chmod("/dev/phh-ota", 0664);
+-		// Allow system uid to write there
+-		chown("/dev/phh-ota", 0, 1000);
+-		const char *dstContext = "u:object_r:phhota_dev:s0";
+-		setxattr("/dev/phh-ota", "security.selinux", dstContext, strlen(dstContext), 0);
++	if (!imgManager) return finish(command, false);
+ 
++	if (command == "unmap") {
++		imgManager->UnmapImageIfExists(imageName("a"));
++		imgManager->UnmapImageIfExists(imageName("b"));
+ 		return 0;
+ 	}
+-	if(argc>=2 && strcmp(argv[1], "delete-other-slot") == 0) {
+-		const char* current_slot = getenv("PHH_OTA_SLOT");
+-		if(current_slot == NULL) {
+-			imgManager->UnmapImageDevice("system_otaphh_a");
+-			imgManager->DeleteBackingImage("system_otaphh_a");
+-			imgManager->UnmapImageDevice("system_otaphh_b");
+-			imgManager->DeleteBackingImage("system_otaphh_b");
+-			return 0;
+-		}
+-		if(current_slot[0] == 'a') {
+-			imgManager->UnmapImageDevice("system_otaphh_b");
+-			imgManager->DeleteBackingImage("system_otaphh_b");
+-			return 0;
+-		}
+-		if(current_slot[0] == 'b') {
+-			imgManager->UnmapImageDevice("system_otaphh_a");
+-			imgManager->DeleteBackingImage("system_otaphh_a");
+-			return 0;
+-		}
+-		return 0;
+-	}
++	if (command == "switch-slot") return finish(command, switchSlot(imgManager.get()));
++	if (command == "new-slot") return finish(command, newSlot(imgManager.get()));
++	if (command == "delete-other-slot") return booted(imgManager.get()) ? 0 : 1;
+ 
+ 	return 1;
+ }
+diff --git a/ota/phh-ota.rc b/ota/phh-ota.rc
+index b92cbe6..7c906c8 100644
+--- a/ota/phh-ota.rc
++++ b/ota/phh-ota.rc
+@@ -5,9 +5,20 @@ service phh-ota-make /system/bin/phh-ota new-slot
+ 	oneshot
+ 
+ service phh-ota-switch /system/bin/phh-ota switch-slot
++	user root
+ 	seclabel u:r:phhsu_daemon:s0
+ 	disabled
+ 	oneshot
+ 
+ on property:sys.boot_completed=1
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-ota delete-other-slot
++
++# Restarts a new system that hangs, see phh-ota-guard.sh
++on post-fs
++    start phh-ota-guard
++
++service phh-ota-guard /system/bin/phh-ota-guard.sh
++    user root
++    seclabel u:r:phhsu_daemon:s0
++    disabled
++    oneshot
+diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
+index b485b81..6679a12 100644
+--- a/sepolicy/file_contexts
++++ b/sepolicy/file_contexts
+@@ -4,6 +4,7 @@
+ /system/bin/rw-system.sh u:object_r:phhsu_exec:s0
+ /system/bin/phh-on-boot.sh u:object_r:phhsu_exec:s0
+ /system/bin/phh-boot-adb.sh u:object_r:phhsu_exec:s0
++/system/bin/phh-ota-guard.sh u:object_r:phhsu_exec:s0
+ /system/bin/phh-root.sh u:object_r:phhsu_exec:s0
+ /system/bin/phh-on-data.sh u:object_r:phhsu_exec:s0
+ /system/etc/00-fix-metadata.sh u:object_r:phhsu_exec:s0
+-- 
+2.43.0
+

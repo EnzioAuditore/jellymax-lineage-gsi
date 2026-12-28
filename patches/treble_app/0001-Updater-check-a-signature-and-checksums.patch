@@ -1,0 +1,650 @@
+From d2c584f4733614689ba224cf8aea9d0d0ae8c0da Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:13:13 +0100
+Subject: [PATCH] Updater: check a signature and checksums
+
+- The list of updates has to be signed with the key that the build put into
+  res/raw/ota_key, and holds the size and SHA-256 of the image.
+- Read the image back from the storage before switching to it.
+- Stop when the space could not be set up or the switch did not work.
+- Keep the screen on, survive a rotation, stop when the user leaves.
+- Tell the user when the last update did not start and was taken back.
+---
+ app/src/main/AndroidManifest.xml              |   1 +
+ .../java/me/phh/treble/app/OtaVerifier.java   |  84 ++++
+ .../java/me/phh/treble/app/UpdaterActivity.kt | 396 ++++++++----------
+ app/src/main/res/values/strings.xml           |   2 +
+ 4 files changed, 254 insertions(+), 229 deletions(-)
+ create mode 100644 app/src/main/java/me/phh/treble/app/OtaVerifier.java
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 85103ce..2e589bf 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -119,6 +119,7 @@
+             android:label="@string/title_activity_updater"
+             android:theme="@style/Theme.TrebleApp"
+             android:launchMode="singleTop"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+             android:exported="true">
+             <intent-filter android:priority="1">
+                 <action android:name="android.settings.SYSTEM_UPDATE_SETTINGS" />
+diff --git a/app/src/main/java/me/phh/treble/app/OtaVerifier.java b/app/src/main/java/me/phh/treble/app/OtaVerifier.java
+new file mode 100644
+index 0000000..9031cfb
+--- /dev/null
++++ b/app/src/main/java/me/phh/treble/app/OtaVerifier.java
+@@ -0,0 +1,84 @@
++package me.phh.treble.app;
++
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.security.GeneralSecurityException;
++import java.security.KeyFactory;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.security.Signature;
++import java.security.spec.X509EncodedKeySpec;
++
++/**
++ * Checks of the updater. The list of updates is signed with a key that only the builder has, and
++ * holds the size and SHA-256 of each image, so nothing else has to be trusted on the way.
++ * No Android classes in here, to be able to test it on a computer.
++ */
++final class OtaVerifier {
++    interface Progress { void onBytes(long done); }
++
++    private OtaVerifier() {}
++
++    /** @param publicKey DER, as written by "openssl pkey -pubout -outform DER" (EC key) */
++    static boolean isSignedBy(byte[] publicKey, byte[] data, byte[] signature) {
++        try {
++            Signature verifier = Signature.getInstance("SHA256withECDSA");
++            verifier.initVerify(KeyFactory.getInstance("EC")
++                    .generatePublic(new X509EncodedKeySpec(publicKey)));
++            verifier.update(data);
++            return verifier.verify(signature);
++        } catch (GeneralSecurityException e) {
++            return false;
++        }
++    }
++
++    /** Copies exactly size bytes and fails unless they have the given SHA-256. */
++    static void copy(InputStream in, OutputStream out, long size, String sha256,
++            Progress progress) throws IOException {
++        MessageDigest digest = newDigest();
++        byte[] buffer = new byte[1024 * 1024];
++        long done = 0;
++        int n;
++        while ((n = in.read(buffer)) != -1) {
++            done += n;
++            if (done > size) throw new IOException("More data than expected");
++            digest.update(buffer, 0, n);
++            if (out != null) out.write(buffer, 0, n);
++            if (progress != null) progress.onBytes(done);
++        }
++        check(digest, done, size, sha256);
++    }
++
++    /** Reads the first size bytes back and fails unless they have the given SHA-256. */
++    static void verify(InputStream in, long size, String sha256, Progress progress)
++            throws IOException {
++        MessageDigest digest = newDigest();
++        byte[] buffer = new byte[1024 * 1024];
++        long done = 0;
++        while (done < size) {
++            int n = in.read(buffer, 0, (int) Math.min(buffer.length, size - done));
++            if (n == -1) break;
++            done += n;
++            digest.update(buffer, 0, n);
++            if (progress != null) progress.onBytes(done);
++        }
++        check(digest, done, size, sha256);
++    }
++
++    private static MessageDigest newDigest() {
++        try {
++            return MessageDigest.getInstance("SHA-256");
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    private static void check(MessageDigest digest, long done, long size, String sha256)
++            throws IOException {
++        if (done != size) throw new IOException("Got " + done + " bytes instead of " + size);
++        StringBuilder hex = new StringBuilder();
++        for (byte b : digest.digest()) hex.append(String.format("%02x", b));
++        if (!hex.toString().equals(sha256)) throw new IOException("Wrong SHA-256: " + hex);
++    }
++}
+diff --git a/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt b/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
+index 7a9fe1c..7f98d2b 100644
+--- a/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
++++ b/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
+@@ -4,6 +4,8 @@ import android.app.AlertDialog
+ import android.os.Bundle
+ import android.os.SystemProperties
+ import android.preference.PreferenceActivity
++import android.system.Os
++import android.system.OsConstants
+ import android.text.format.Formatter
+ import android.util.Log
+ import android.widget.Button
+@@ -12,7 +14,10 @@ import android.widget.TextView
+ import android.view.Menu
+ import android.view.MenuItem
+ import android.view.View
++import android.view.WindowManager
++import java.io.BufferedInputStream
+ import java.io.File
++import java.io.FileInputStream
+ import java.io.FileOutputStream
+ import java.io.InputStream
+ import java.io.IOException
+@@ -26,7 +31,6 @@ import java.time.format.FormatStyle
+ import kotlin.concurrent.thread
+ import okhttp3.*
+ import org.json.JSONObject
+-import org.json.JSONTokener
+ import org.tukaani.xz.XZInputStream
+ 
+ class UpdaterActivity : PreferenceActivity() {
+@@ -35,12 +39,21 @@ class UpdaterActivity : PreferenceActivity() {
+     private var hasUpdate = false
+     private var isUpdating = false
+     private var otaJson = JSONObject()
++    private val MAX_INFO_SIZE = 256 * 1024L
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         setContentView(R.layout.activity_updater)
+         actionBar?.setDisplayHomeAsUpEnabled(true)
+ 
++        if (SystemProperties.get("sys.phh.ota.reverted") == "1") {
++            AlertDialog.Builder(this)
++                .setTitle(getString(R.string.warning_dialog_title))
++                .setMessage(getString(R.string.update_reverted_message))
++                .setPositiveButton(android.R.string.ok) { _, _ -> }
++                .show()
++        }
++
+         updateUiElements(false)
+         checkUpdate()
+ 
+@@ -124,22 +137,24 @@ class UpdaterActivity : PreferenceActivity() {
+                     })
+                 }
+                 override fun onResponse(call: Call, response: Response) {
+-                    Log.e("PHH", "Got response")
+-                    if ((response.code == 200 || response.code == 304) && response.body != null) {
+-                        val body = response.body?.string()
+-                        Log.e("PHH", "Response body: " + body)
+-                        otaJson = JSONTokener(body).nextValue() as JSONObject
+-                        runOnUiThread(Runnable {
+-                            hasUpdate = existsUpdate()
+-                            updateUiElements(false)
+-                        })
+-                    } else {
+-                        Log.e("PHH", "Invalid HTTP response or body. Code: " + response.code)
+-                        runOnUiThread(Runnable {
+-                            hasUpdate = false
+-                            updateUiElements(false)
+-                        })
++                    var found = false
++                    try {
++                        val json = readBody(response)
++                        val signature = readBody(OkHttpClient()
++                            .newCall(Request.Builder().url(OTA_JSON_URL + ".sig").build()).execute())
++                        if (!OtaVerifier.isSignedBy(readOtaKey(), json, signature)) {
++                            throw IOException("Bad signature of the OTA info")
++                        }
++                        otaJson = JSONObject(String(json, Charsets.UTF_8))
++                        found = existsUpdate() && getUpdate() != null
++                    } catch (e: Exception) {
++                        Log.e("PHH", "Failed reading OTA info. Error: " + e.toString(), e)
++                        otaJson = JSONObject()
+                     }
++                    runOnUiThread(Runnable {
++                        hasUpdate = found
++                        updateUiElements(false)
++                    })
+                 }
+             })
+         } else {
+@@ -148,6 +163,23 @@ class UpdaterActivity : PreferenceActivity() {
+         }
+     }
+ 
++    private fun readBody(response: Response) : ByteArray {
++        response.use {
++            if (it.code != 200) throw IOException("HTTP " + it.code)
++            // These files are tiny, do not let a server fill the memory
++            val source = it.body!!.source()
++            if (source.request(MAX_INFO_SIZE + 1)) throw IOException("OTA info is too big")
++            return source.readByteArray()
++        }
++    }
++
++    // The public part of the key that signs the list of updates, put here by the build
++    private fun readOtaKey() : ByteArray {
++        val id = resources.getIdentifier("ota_key", "raw", packageName)
++        if (id == 0) throw IOException("This build has no OTA key")
++        return resources.openRawResource(id).use { it.readBytes() }
++    }
++
+     private fun updateUiElements(wasUpdated: Boolean) {
+         val btn_update = findViewById(R.id.btn_update) as Button
+ 
+@@ -192,28 +224,19 @@ class UpdaterActivity : PreferenceActivity() {
+         return ""
+     }
+ 
+-    private fun getUpdateSize() : String {
+-        if (otaJson.length() > 0) {
+-            var otaVariants = otaJson.getJSONArray("variants")
+-            Log.e("PHH", "OTA variants found: " + otaVariants.length())
+-            for (i in 0 until otaVariants.length()) {
+-                val otaVariant = otaVariants.get(i) as JSONObject
+-                val otaVariantName = otaVariant.getString("name")
+-                Log.e("PHH", "OTA variant found: " + otaVariantName)
+-                if (otaVariantName == getVariant()) {
+-                    Log.e("PHH", "OTA variant is the same")
+-                    val otaSize = otaVariant.getString("size")
+-                    Log.e("PHH", "OTA variant size: " + otaSize)
+-                    return Formatter.formatShortFileSize(
+-                        this.applicationContext,
+-                        otaSize.toLong()
+-                    )
+-                }
+-            }
+-        } else {
+-            Log.e("PHH", "OTA json is empty")
++    private fun getUpdate() : JSONObject? {
++        val variants = otaJson.optJSONArray("variants") ?: return null
++        for (i in 0 until variants.length()) {
++            val variant = variants.getJSONObject(i)
++            if (variant.getString("name") == getVariant()) return variant
+         }
+-        return ""
++        Log.e("PHH", "No OTA for this variant")
++        return null
++    }
++
++    private fun getUpdateSize() : String {
++        val update = getUpdate() ?: return ""
++        return Formatter.formatShortFileSize(this.applicationContext, update.getLong("size"))
+     }
+ 
+     private fun isDynamic() : Boolean {
+@@ -245,9 +268,9 @@ class UpdaterActivity : PreferenceActivity() {
+ 
+     private fun existsUpdate() : Boolean {
+         if (otaJson.length() > 0) {
+-            var otaDate = otaJson.getString("date")
++            val otaDate = otaJson.getLong("date")
+             Log.e("PHH", "OTA image date: " + otaDate)
+-            val buildDate = SystemProperties.get("ro.system.build.date.utc")
++            val buildDate = SystemProperties.getLong("ro.system.build.date.utc", Long.MAX_VALUE)
+             Log.e("PHH", "System image date: " + buildDate)
+             if (otaDate > buildDate) {
+                 Log.e("PHH", "System image date is newer than the currently installed")
+@@ -276,26 +299,6 @@ class UpdaterActivity : PreferenceActivity() {
+         return flavor
+     }
+ 
+-    private fun getUrl() : String {
+-        if (otaJson.length() > 0) {
+-            var otaVariants = otaJson.getJSONArray("variants")
+-            Log.e("PHH", "OTA variants found: " + otaVariants.length())
+-            for (i in 0 until otaVariants.length()) {
+-                val otaVariant = otaVariants.get(i) as JSONObject
+-                val otaVariantName = otaVariant.getString("name")
+-                Log.e("PHH", "OTA variant found: " + otaVariantName)
+-                if (otaVariantName == getVariant()) {
+-                    val url = otaVariant.getString("url")
+-                    Log.d("PHH", "OTA URL: " + url)
+-                    return url
+-                }
+-            }
+-        } else {
+-            Log.e("PHH", "OTA json is empty")
+-        }
+-        return ""
+-    }
+-
+     private fun downloadUpdate() {
+         val progress_bar = findViewById(R.id.progress_horizontal) as ProgressBar
+         val progress_text = findViewById(R.id.progress_value) as TextView
+@@ -303,209 +306,144 @@ class UpdaterActivity : PreferenceActivity() {
+         val btn_update = findViewById(R.id.btn_update) as Button
+         btn_update.setVisibility(View.INVISIBLE)
+ 
+-        val url = getUrl()
+-        if (url.isEmpty()) {
+-            Log.d("PHH", "Empty URL")
+-            val builder = AlertDialog.Builder(this)
+-            builder.setTitle(getString(R.string.error_dialog_title))
+-            builder.setMessage(getString(R.string.update_error_message))
+-            builder.setPositiveButton(android.R.string.ok) { _, _ -> }
+-            builder.show()
++        val update = getUpdate()
++        if (update == null) {
+             isUpdating = false
+             hasUpdate = false
+             updateUiElements(false)
+-        } else {
+-            Log.d("PHH", "Got URL: " + url)
++            return
++        }
++
++        // The download stops when the phone falls asleep
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++        thread {
++            var hasSuccess = false
++            var connection: HttpsURLConnection? = null
+             try {
+-                thread {
+-                    var httpsConnection = URL(url).openConnection() as HttpsURLConnection
+-                    if (httpsConnection.responseCode == HttpURLConnection.HTTP_MOVED_PERM ||
+-                        httpsConnection.responseCode == HttpURLConnection.HTTP_MOVED_TEMP ||
+-                        httpsConnection.responseCode == HttpURLConnection.HTTP_SEE_OTHER) {
+-                        val newUrl = httpsConnection.getHeaderField("Location")
+-                        httpsConnection = URL(newUrl).openConnection() as HttpsURLConnection
+-                    }
+-                    val completeFileSize = httpsConnection.contentLengthLong
+-                    Log.d("PHH", "Download size is: " + completeFileSize)
+-                    httpsConnection.inputStream.use { httpStream ->
+-                        var hasSuccess = false
+-                        try {
+-                            Log.e("PHH", "OTA image install started")
+-                            prepareOTA()
+-                            Log.e("PHH", "New slot created")
+-                            Log.e("PHH", "OTA image extracting")
+-                            extractUpdate(httpStream, completeFileSize)
+-                            Log.e("PHH", "OTA image extracted")
+-                            applyUpdate()
+-                            Log.e("PHH", "Slot switch made")
+-                            Log.e("PHH", "OTA image install finished")
+-                            hasSuccess = true
+-                        } catch (e: Exception) {
+-                            Log.e("PHH", "Failed applying OTA image. Error: " + e.toString(), e)
+-                        }
+-                        runOnUiThread(Runnable {
+-                            val builder = AlertDialog.Builder(this)
+-                            if (hasSuccess) {
+-                                builder.setTitle(getString(R.string.title_activity_updater))
+-                                builder.setMessage(getString(R.string.success_install_message))
+-                            } else {
+-                                progress_bar.setVisibility(View.GONE)
+-                                progress_text.setVisibility(View.GONE)
+-                                builder.setTitle(getString(R.string.error_dialog_title))
+-                                builder.setMessage(getString(R.string.failed_install_message))
+-                            }
+-                            builder.setPositiveButton(android.R.string.ok) { _, _ -> }
+-                            builder.show()
+-                            isUpdating = false
+-                            hasUpdate = false
+-                            updateUiElements(true)
+-                        })
+-                    }
++                val url = update.getString("url")
++                Log.d("PHH", "OTA URL: " + url)
++                connection = URL(url).openConnection() as HttpsURLConnection
++                connection.connectTimeout = 30000
++                connection.readTimeout = 60000
++                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
++                    throw IOException("HTTP " + connection.responseCode)
+                 }
++                connection.inputStream.use { httpStream ->
++                    prepareOTA()
++                    extractUpdate(httpStream, update)
++                }
++                verifyUpdate(update)
++                // The user may have left meanwhile
++                if (isDestroyed) throw IOException("Cancelled")
++                applyUpdate()
++                Log.d("PHH", "OTA image install finished")
++                hasSuccess = true
+             } catch (e: Exception) {
+-                Log.e("PHH", "Failed downloading OTA image. Error: " + e.toString(), e)
++                Log.e("PHH", "Failed applying OTA image. Error: " + e.toString(), e)
++            } finally {
++                connection?.disconnect()
++            }
++            runOnUiThread(Runnable {
++                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++                isUpdating = false
++                hasUpdate = false
++                if (isDestroyed) return@Runnable
+                 progress_bar.setVisibility(View.GONE)
+                 progress_text.setVisibility(View.GONE)
+                 val builder = AlertDialog.Builder(this)
+-                builder.setTitle(getString(R.string.error_dialog_title))
+-                builder.setMessage(getString(R.string.failed_download_message))
++                if (hasSuccess) {
++                    (findViewById(R.id.txt_update_title) as TextView).text =
++                        getString(R.string.applied_update_title)
++                    builder.setTitle(getString(R.string.title_activity_updater))
++                    builder.setMessage(getString(R.string.success_install_message))
++                } else {
++                    builder.setTitle(getString(R.string.error_dialog_title))
++                    builder.setMessage(getString(R.string.failed_install_message))
++                }
+                 builder.setPositiveButton(android.R.string.ok) { _, _ -> }
+                 builder.show()
+-                isUpdating = false
+-                hasUpdate = false
+-                updateUiElements(false)
+-            }
++                updateUiElements(hasSuccess)
++            })
+         }
+     }
+ 
+-    private fun prepareOTA() {
+-        val progress_bar = findViewById(R.id.progress_horizontal) as ProgressBar
+-        val progress_text = findViewById(R.id.progress_value) as TextView
+-        val update_title = findViewById(R.id.txt_update_title) as TextView
+-
+-        runOnUiThread(Runnable {
+-            update_title.text = getString(R.string.preparing_update_title)
+-            progress_bar.setIndeterminate(true)
+-            progress_text.text = "Preparing storage for OTA..."
+-            progress_bar.setVisibility(View.VISIBLE)
+-            progress_text.setVisibility(View.VISIBLE)
+-        })
+-
+-        SystemProperties.set("ctl.start", "phh-ota-make")
+-        Thread.sleep(1000)
+-
+-        while (!SystemProperties.get("init.svc.phh-ota-make", "").equals("stopped")) {
+-            val state = SystemProperties.get("init.svc.phh-ota-make", "not-defined")
+-            Log.d("PHH", "Current value of phh-ota-make svc is " + state)
++    // Runs one of the services in phh-ota.rc and fails unless it reports success
++    private fun runOtaService(service: String, command: String) {
++        SystemProperties.set("sys.phh.ota.result", "")
++        SystemProperties.set("ctl.start", service)
++        // Allocating the space takes a while on a full phone
++        for (i in 0 until 1800) {
++            val result = SystemProperties.get("sys.phh.ota.result", "")
++            if (result == command + ":ok") return
++            if (result != "") throw IOException(service + ": " + result)
+             Thread.sleep(100)
+         }
++        throw IOException(service + " did not finish")
+     }
+ 
+-    private fun extractUpdate(stream: InputStream, completeFileSize: Long) {
+-        val progress_bar = findViewById(R.id.progress_horizontal) as ProgressBar
+-        val progress_text = findViewById(R.id.progress_value) as TextView
+-        val update_title = findViewById(R.id.txt_update_title) as TextView
+-
++    private fun showStep(title: Int, text: String, indeterminate: Boolean) {
+         runOnUiThread(Runnable {
+-            update_title.text = getString(R.string.downloading_update_title)
+-            progress_bar.setIndeterminate(false)
++            val progress_bar = findViewById(R.id.progress_horizontal) as ProgressBar
++            val progress_text = findViewById(R.id.progress_value) as TextView
++            (findViewById(R.id.txt_update_title) as TextView).text = getString(title)
++            progress_bar.setIndeterminate(indeterminate)
+             progress_bar.setProgress(0)
+-            progress_text.text = "Downloading 0%"
++            progress_text.text = text
+             progress_bar.setVisibility(View.VISIBLE)
+             progress_text.setVisibility(View.VISIBLE)
+         })
++    }
+ 
+-        val xzOut = XZInputStream(object: InputStream() {
+-            var nBytesRead = 0L
+-            override fun read(): Int {
+-                nBytesRead++
+-                return stream.read()
+-            }
+-
+-            override fun available(): Int {
+-                return stream.available()
+-            }
+-
+-            override fun close() {
+-                return stream.close()
+-            }
+-
+-            override fun mark(readlimit: Int) {
+-                return stream.mark(readlimit)
+-            }
+-
+-            override fun markSupported(): Boolean {
+-                return stream.markSupported()
+-            }
+-
+-            override fun read(b: ByteArray?): Int {
+-                val n = stream.read(b)
+-                nBytesRead += n
+-                return n
+-            }
++    private var lastPercent = -1
++    private fun showPercent(done: Long, total: Long) {
++        val percent = (100 * done / total).toInt()
++        if (percent == lastPercent) return
++        lastPercent = percent
++        runOnUiThread(Runnable {
++            (findViewById(R.id.progress_horizontal) as ProgressBar).setProgress(percent)
++            (findViewById(R.id.progress_value) as TextView).text = percent.toString() + "%"
++        })
++    }
+ 
+-            override fun read(b: ByteArray?, off: Int, len: Int): Int {
+-                val n = stream.read(b, off, len)
+-                nBytesRead += n
+-                var extProgress = (100 * nBytesRead) / completeFileSize
+-                runOnUiThread(Runnable {
+-                    if (extProgress < 100) {
+-                        progress_bar.setProgress(extProgress.toInt())
+-                        progress_text.text = "Downloading " + extProgress.toInt().toString() + "%"
+-                    }
+-                })
+-                return n
+-            }
++    private fun prepareOTA() {
++        showStep(R.string.preparing_update_title, "", true)
++        runOtaService("phh-ota-make", "new-slot")
++        if (!OsConstants.S_ISBLK(Os.stat(OTA_DEVICE).st_mode)) {
++            throw IOException(OTA_DEVICE + " is not a block device")
++        }
++    }
+ 
+-            override fun reset() {
+-                return stream.reset()
++    private fun extractUpdate(stream: InputStream, update: JSONObject) {
++        val size = update.getLong("raw_size")
++        showStep(R.string.downloading_update_title, "0%", false)
++        FileOutputStream(OTA_DEVICE).use { blockDev ->
++            OtaVerifier.copy(XZInputStream(BufferedInputStream(stream, 1024 * 1024)), blockDev,
++                size, update.getString("raw_sha256")) { done ->
++                if (isDestroyed) throw IllegalStateException("Cancelled")
++                showPercent(done, size)
+             }
++            blockDev.fd.sync()
++        }
++    }
+ 
+-            override fun skip(n: Long): Long {
+-                return stream.skip(n)
+-            }
+-        })
+-        FileOutputStream("/dev/phh-ota").use { blockDev ->
+-            val extBuf = ByteArray(1024 * 1024)
+-            var totalWritten = 0L
+-            while (true) {
+-                val extRead = xzOut.read(extBuf)
+-                if (extRead == -1) break
+-                blockDev.write(extBuf, 0, extRead)
+-                totalWritten += extRead
+-                Log.d("PHH", "Total written to block dev is " + totalWritten)
++    // What has been written, not only what has been downloaded
++    private fun verifyUpdate(update: JSONObject) {
++        val size = update.getLong("raw_size")
++        showStep(R.string.verifying_update_title, "0%", false)
++        FileInputStream(OTA_DEVICE).use { blockDev ->
++            OtaVerifier.verify(blockDev, size, update.getString("raw_sha256")) { done ->
++                if (isDestroyed) throw IllegalStateException("Cancelled")
++                showPercent(done, size)
+             }
+         }
+-
+-        runOnUiThread(Runnable {
+-            progress_bar.setProgress(100)
+-            progress_text.text = "100%"
+-        })
+     }
+ 
+     private fun applyUpdate() {
+-        val progress_bar = findViewById(R.id.progress_horizontal) as ProgressBar
+-        val progress_text = findViewById(R.id.progress_value) as TextView
+-        val update_title = findViewById(R.id.txt_update_title) as TextView
+-
+-        runOnUiThread(Runnable {
+-            update_title.text = getString(R.string.applying_update_title)
+-            progress_text.text = "Switching slot..."
+-            progress_bar.setVisibility(View.VISIBLE)
+-            progress_text.setVisibility(View.VISIBLE)
+-        })
+-
+-        SystemProperties.set("ctl.start", "phh-ota-switch")
+-        Thread.sleep(1000)
+-
+-        while (!SystemProperties.get("init.svc.phh-ota-switch", "").equals("stopped")) {
+-            val state = SystemProperties.get("init.svc.phh-ota-switch", "not-defined")
+-            Log.d("PHH", "Current value of phh-ota-switch svc is " + state)
+-            Thread.sleep(100)
+-        }
++        showStep(R.string.applying_update_title, "", true)
++        runOtaService("phh-ota-switch", "switch-slot")
++    }
+ 
+-        runOnUiThread(Runnable {
+-            progress_text.text = "Switched slot. OTA finalized."
+-        })
++    companion object {
++        private const val OTA_DEVICE = "/dev/phh-ota"
+     }
+ }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 4d264a9..5f0f27b 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -19,6 +19,8 @@
+     <string name="failed_install_message">New update failed to be installed.\nCheck your logs for more information.</string>
+     <string name="preparing_update_title">Preparing system update</string>
+     <string name="downloading_update_title">Downloading system update</string>
++    <string name="verifying_update_title">Verifying system update</string>
++    <string name="update_reverted_message">The last update did not start, so the phone went back to the system it had before. Your data was not touched.</string>
+     <string name="applying_update_title">Applying system update</string>
+     <string name="applied_update_title">Update applied successfully</string>
+     <string name="prevent_exit_message">The update is still ongoing. Leaving the app now will stop it.\nDo you really want to exit now?</string>
+-- 
+2.43.0
+

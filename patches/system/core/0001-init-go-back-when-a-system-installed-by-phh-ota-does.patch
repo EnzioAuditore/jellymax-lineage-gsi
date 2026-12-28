@@ -1,0 +1,113 @@
+From 1c333e3c358cbe7a352ca1d0c0a0794a48ed9ca7 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:13:13 +0100
+Subject: [PATCH] init: go back when a system installed by phh-ota does not
+ boot
+
+The choice in /metadata/phh/img was final: a copy that hung was booted again
+every time, and flashing the system partition did not help either. Count the
+boots that do not complete and return to the previous copy, or to the system
+partition, after the second one.
+
+Set PHH_OTA_SLOT only once the copy is mounted. It was also set when we fell
+back to the system partition, which then took itself for the copy.
+---
+ init/selinux.cpp | 64 ++++++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 57 insertions(+), 7 deletions(-)
+
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+index dcea8143b..36d15ea0d 100644
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -854,17 +854,64 @@ void LoadSelinuxPolicyMicrodroid() {
+     LoadSelinuxPolicy(policy);
+ }
+ 
++// Which copy in /data to boot, "" for the system partition. State of an update, in /metadata/phh:
++//   img    a or b, the copy to boot
++//   prev   the copy that was running when the update was installed, or "none"
++//   state  0, 1, ...: boots of a new copy that did not complete yet; anything else: settled
++// A new copy gets kPhhOtaTries boots. phh-ota marks it as good once one of them completes.
++// Otherwise we go back to what was running before.
++static constexpr int kPhhOtaTries = 2;
++
++static std::string phhOtaRead(const std::string& name) {
++    std::string value;
++    if (!base::ReadFileToString("/metadata/phh/" + name, &value)) return "";
++    return base::Trim(value);
++}
++
++static bool phhOtaWrite(const std::string& name, const std::string& value) {
++    unique_fd fd(open(("/metadata/phh/" + name).c_str(),
++                      O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600));
++    return fd != -1 && base::WriteStringToFd(value, fd) && fsync(fd) == 0;
++}
++
++static std::string phhOtaPickSlot() {
++    auto is_slot = [](const std::string& s) { return s == "a" || s == "b"; };
++
++    const std::string slot = phhOtaRead("img");
++    if (!is_slot(slot)) return "";
++
++    std::string state;
++    // No state file: installed before boots were counted
++    if (!base::ReadFileToString("/metadata/phh/state", &state)) return slot;
++    state = base::Trim(state);
++    // An empty file is a counter that was being written when the power went
++    if (!state.empty() && !isdigit(state[0])) return slot;
++
++    const int tries = atoi(state.c_str());
++    if (tries < kPhhOtaTries) {
++        // Without a working counter a copy that hangs would be booted forever
++        if (!phhOtaWrite("state", std::to_string(tries + 1))) return "";
++        return slot;
++    }
++
++    base::WriteStringToFile("phh_ota: " + slot + " did not boot, going back", "/dev/kmsg");
++    const std::string prev = phhOtaRead("prev");
++    if (is_slot(prev) && prev != slot && phhOtaWrite("img", prev)) {
++        phhOtaWrite("state", "reverted");
++        return prev;
++    }
++    unlink("/metadata/phh/img");
++    phhOtaWrite("state", "reverted");
++    return "";
++}
++
+ static void setupPhhOta() {
+        setenv("PHH_STEP2", (char*)"1", 1);
+        if(getenv("PHH_OTA")) return;
+        setenv("PHH_STEP3", (char*)"1", 1);
+ 
+-       std::string phh_ota;
+-       if(!base::ReadFileToString("/metadata/phh/img", &phh_ota)) return;
+-       const char *slot = "a";
+-       if(phh_ota.c_str()[0] == 'b')
+-               slot = "b";
+-       setenv("PHH_OTA_SLOT", (char*)slot, 1);
++       const std::string slot = phhOtaPickSlot();
++       if(slot.empty()) return;
+        setenv("PHH_STEP4", (char*)"1", 1);
+ 
+        std::string imageNameStr = "system_otaphh_"s + slot;
+@@ -890,13 +937,16 @@ static void setupPhhOta() {
+        umount2("/debug_ramdisk", 0);
+        umount2("/debug_ramdisk", MNT_DETACH);
+        int mountRes = mount("/dev/root-otaphh", "/debug_ramdisk", "ext4", MS_RDONLY, "");
+-       putenv((char*)"PHH_OTA=1");
+        base::WriteStringToFile("phh_ota setup " + blockDev, "/dev/kmsg");
+        base::WriteStringToFile("phh mount returned " + std::to_string(mountRes), "/dev/kmsg");
+        base::WriteStringToFile("errno is " + std::to_string(errno), "/dev/kmsg");
+ 
+        if(mountRes != 0) return;
+ 
++       // Only now: these tell the rest of the system that it runs from the copy
++       putenv((char*)"PHH_OTA=1");
++       setenv("PHH_OTA_SLOT", slot.c_str(), 1);
++
+        SwitchRoot("/debug_ramdisk");
+ 
+        const char* path = "/system/bin/init";
+-- 
+2.43.0
+

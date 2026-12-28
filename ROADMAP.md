@@ -18,8 +18,9 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 ## Next
 
-1. **Updates over the air** from the releases of this repository. Open questions: how to write
-   the system partition safely on this phone, and how to go back when a build does not boot.
+1. **Updates over the air** from the releases of this repository. The updater of the GSI
+   base, with signed updates and an automatic way back added. Work is on the branch `ota`. Open
+   question: does the data stay readable when the phone goes back to an older patch level?
 2. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
    The Treble settings already have switches for the first two, turn them on by default. Also stop
    trusting the keys of third-party IMS apps by default, which are in the same menu.
