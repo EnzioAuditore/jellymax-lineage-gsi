@@ -45,9 +45,10 @@ Details and the list of tried apps are in [TESTED.md](TESTED.md).
 - The bootloader stays unlocked. Whoever has the phone in their hands can flash something else.
 - It is a `userdebug` build, like most unofficial ones: once USB debugging is allowed for a
   computer, that computer can do more than on a stock phone.
-- The GSI base trusts apps signed by two well-known GSI developers like system apps, for their IMS
-  add-ons. Calls work here without those apps. To switch it off: Treble settings, *Misc*,
-  *Security*, turn off both *Trust apps signed by...* switches and reboot.
+- The GSI base can treat apps signed by two well-known GSI developers like system apps, for their
+  IMS add-ons. Calls work here without those apps, so it is off. In the image 20261228 it is still
+  on: Treble settings, *Misc*, *Security*, turn off both *Trust apps signed by...* switches and
+  reboot.
 - The GSI base reports the bootloader as locked to apps, although it is not. That is a property
   only, real attestation still shows the truth.
 - If the phone has not finished booting after three minutes, the GSI base opens `adb` without asking,
@@ -161,14 +162,19 @@ Monthly updates: steps 3 and 4 only, then `fastboot reboot`, no wipe, as long as
 
 ### Updates over the air
 
-**Being tested, not part of any release yet.** *Treble settings*, *Updater* downloads the image and
-writes it to a second copy of the system in `/data`. The system partition stays as you flashed it.
+In images newer than 20261228. Coming from that one or an older one, flash once more with a cable.
+
+*Treble settings*, *Updater* downloads the image and writes it to a second copy of the system in
+`/data`, which takes 4 GB, and twice that while updating. The phone then runs from that copy. The
+system partition stays as you flashed it.
 
 - The list of updates is signed, and the image is checked again after it has been written.
 - If a new system does not finish booting twice in a row, the phone goes back to the previous one.
   A hanging boot is restarted after seven minutes.
 - While the phone runs from such a copy, `fastboot flash system` has no visible effect. Choose
   *Delete OTA files* in the updater first.
+- The partition grows old meanwhile, and the phone needs it when the copy is lost. Flash a current
+  image to it now and then.
 
 For your own images: `./ota-list.sh key` once, set `OTA_URL` in `pins.env`, commit `ota/`, build, and
 run `./ota-list.sh offer` for every release. Without a key the build has no updater.

@@ -16,6 +16,8 @@ on the later builds.
 |---|---|
 | Boot, first setup | after a data wipe, coming from another GSI |
 | Update without a wipe | several builds flashed over each other, data kept; all had the same patch level |
+| Booting an updated system from `/data` | on a test build, installed by hand and not through the updater |
+| Going back after a failed update | a test build that hung was restarted twice after seven minutes, then the phone started the previous system by itself, data kept |
 | Fingerprint reader | enrolled and used to unlock |
 | Main and front camera | take photos |
 | Telephoto camera | in the LineageOS camera and in another app, with the main lens covered |
@@ -56,7 +58,8 @@ Banks change their checks at any time. Keep a second way to reach your money.
   unlocked bootloader rules it out.
 - The level line in the camera is visibly tilted out of the box. Being looked into: neither the cause
   nor a way to calibrate it is confirmed yet, and stock has not been compared.
-- `adb root` drops the USB connection and does not survive plugging the cable in again.
+- `adb root` in images up to 20261228: adb is gone until rooted debugging is switched off again. Fixed
+  in newer ones.
 
 ## Not tested yet
 

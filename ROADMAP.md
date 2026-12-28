@@ -15,15 +15,21 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
       changes to the framework and to microG.
 - [x] **Red button:** camera on a press, ringer mode on a long press, torch on a double tap, each to be
       changed under *System*, *Buttons*, without an extra app.
+- [x] **Fewer default connections to Google:** the connectivity check of GrapheneOS and the NTP pool are
+      on by default, and the keys of third-party IMS apps are no longer trusted.
 
 ## Next
 
-1. **Updates over the air** from the releases of this repository. The updater of the GSI
-   base, with signed updates and an automatic way back added. Work is on the branch `ota`. Open
-   question: does the data stay readable when the phone goes back to an older patch level?
-2. **Fewer default connections to Google:** connectivity check, network time, assisted GPS.
-   The Treble settings already have switches for the first two, turn them on by default. Also stop
-   trusting the keys of third-party IMS apps by default, which are in the same menu.
+1. **Updates over the air.** Installing, booting from the copy and going back by itself when the new
+   system hangs all work on the phone. Still to be seen: the download in the updater with a real
+   release, and whether the data stays readable when the phone goes back to an older patch level.
+2. **"Make permanent" in the updater.** An update runs from a file in `/data` and the system partition
+   stays old. Once a new system has proved itself, copy it to the partition, check it, start from
+   there and delete the file, which gives back 4 GB.
+   - Once per update, and the updater keeps reminding until it is done.
+   - Only with at least 50 % battery or on a charger: if the power goes while the partition is
+     written, only a cable helps.
+   - Keep the file until the phone has started from the partition.
 3. **Face unlock as a build option**, off by default
    - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
    - It needs closed Megvii libraries. They are not part of this repository or of the published
@@ -36,6 +42,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 ## Later, maybe
 
+- **Assisted GPS without Google:** find out where the phone takes its SUPL server from.
 - **App compatibility layer of /e/OS 4**, if banking apps refuse to run. Needs a look at the
   code first.
 - **Newer GKI kernel** (6.1.182 or later) together with the matching `system_dlkm`.

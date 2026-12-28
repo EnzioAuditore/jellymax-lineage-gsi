@@ -1,0 +1,68 @@
+From 3ac69ec6f112351374660853c2ea637cfc74ff9e Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 15:39:29 +0100
+Subject: [PATCH] Misc: fewer connections to Google, no third-party keys by
+ default
+
+Use the connectivity check of GrapheneOS and the NTP pool unless the user has
+chosen otherwise. Show the trust in the keys of phh and Langsdorff as off, which
+product.prop now sets.
+---
+ app/src/main/java/me/phh/treble/app/Misc.kt | 7 +++++++
+ app/src/main/res/xml/pref_misc.xml          | 8 ++++----
+ 2 files changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/app/src/main/java/me/phh/treble/app/Misc.kt b/app/src/main/java/me/phh/treble/app/Misc.kt
+index a07d905..12d32a3 100644
+--- a/app/src/main/java/me/phh/treble/app/Misc.kt
++++ b/app/src/main/java/me/phh/treble/app/Misc.kt
+@@ -499,6 +499,13 @@ object Misc: EntryStartup {
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.maxAspectRatioPreO)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.multiCameras)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.forceCamera2APIHAL3)
++        // On unless the user has decided. Both only live in the global settings, so there is no
++        // property that could carry the default.
++        for (key in listOf(MiscSettings.grapheneosConnectivityCheck, MiscSettings.ntpPool)) {
++            if (sp.contains(key)) continue
++            sp.edit().putBoolean(key, true).commit()
++            spListener.onSharedPreferenceChanged(sp, key)
++        }
+         if (! sp.contains(MiscSettings.headsetFix))
+             sp.edit().putBoolean(MiscSettings.headsetFix, HuaweiSettings.enabled()).commit()
+         sp.edit().putBoolean(MiscSettings.sysbta, SystemProperties.getBoolean("persist.bluetooth.system_audio_hal.enabled", false)).apply()
+diff --git a/app/src/main/res/xml/pref_misc.xml b/app/src/main/res/xml/pref_misc.xml
+index 04bffcb..6e536d0 100644
+--- a/app/src/main/res/xml/pref_misc.xml
++++ b/app/src/main/res/xml/pref_misc.xml
+@@ -17,24 +17,24 @@
+     </PreferenceCategory>
+     <PreferenceCategory android:title="Network services">
+         <SwitchPreference
+-            android:defaultValue="false"
++            android:defaultValue="true"
+             android:key="key_misc_grapheneos_connectivity_check"
+             android:title="GrapheneOS connectivity check servers"
+             android:summary="Check internet access and captive portals with the GrapheneOS servers instead of Google's. Applies on the next network connection" />
+         <SwitchPreference
+-            android:defaultValue="false"
++            android:defaultValue="true"
+             android:key="key_misc_ntp_pool"
+             android:title="NTP pool for the network time"
+             android:summary="Get the network time from 2.android.pool.ntp.org instead of time.android.com" />
+     </PreferenceCategory>
+     <PreferenceCategory android:title="Security">
+         <SwitchPreference
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             android:key="key_misc_trust_phh_key"
+             android:title="Trust apps signed by phh"
+             android:summary="Apps signed with phh's key, such as his IMS apps, are installed and run like system apps. Installed apps follow after a reboot" />
+         <SwitchPreference
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             android:key="key_misc_trust_langsdorff_key"
+             android:title="Trust apps signed by Langsdorff"
+             android:summary="Apps signed with Langsdorff's key, such as FlossIMS, are installed and run like system apps. Installed apps follow after a reboot" />
+-- 
+2.43.0
+

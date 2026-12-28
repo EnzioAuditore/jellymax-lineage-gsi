@@ -1,0 +1,26 @@
+From 486016c5c18fb50d8fc387e5b559429a936ac05d Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 15:39:29 +0100
+Subject: [PATCH] product.prop: do not trust the keys of phh and Langsdorff by
+ default
+
+---
+ product.prop | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/product.prop b/product.prop
+index 7b78d89..5e4f5c5 100644
+--- a/product.prop
++++ b/product.prop
+@@ -33,3 +33,8 @@ persist.sys.phh.virtual_sensors_are_real=1
+ # Unihertz Jelly Max: let every app see the telephoto camera. LineageOS hides extra
+ # cameras otherwise. Same switch as "Expose Aux cameras" in the Treble settings.
+ persist.sys.phh.include_all_cameras=true
++
++# Do not treat apps signed by phh or Langsdorff as part of the system. They are meant for IMS
++# apps, which the Jelly Max does not need. Same switches as in Treble settings > Misc > Security.
++persist.sys.phh.trust_phh_key=false
++persist.sys.phh.trust_langsdorff_key=false
+-- 
+2.43.0
+
