@@ -27,10 +27,15 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
    stays old. Once a new system has proved itself, copy it to the partition, check it, start from
    there and delete the file, which gives back 4 GB.
    - Once per update, and the updater keeps reminding until it is done.
-   - Only with at least 50 % battery or on a charger: if the power goes while the partition is
-     written, only a cable helps.
+   - Do not overwrite the old partition. Create a new one next to it, write and check it there, and
+     only then swap the two in the partition table. There is room for that: 3.3 GB are free in
+     `super`, an image takes 2.9 GB.
+   - Only with at least 50 % battery or on a charger, although a power cut could then only hurt during
+     the short swap. If it does, a cable helps.
    - Keep the file until the phone has started from the partition.
-3. **Face unlock as a build option**, off by default
+3. **Colours for the rear LEDs:** red, green and blue all light up. Find out what the lights HAL
+   passes on, so that each app can have its own colour and speed.
+4. **Face unlock as a build option**, off by default
    - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
    - It needs closed Megvii libraries. They are not part of this repository or of the published
      images: put them into a subdirectory yourself and the build picks them up. Without them the
