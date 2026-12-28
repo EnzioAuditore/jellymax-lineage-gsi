@@ -44,7 +44,8 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 ## Not planned
 
 - **Google apps** in the image.
-- **Root and Play Integrity workarounds.** They weaken the phone and break often.
+- **Root and further Play Integrity workarounds.** They weaken the phone and break often. What the
+  GSI base already does is described in the README.
 - **Google Camera ports.** They install as ordinary apps and may not be redistributed here.
 - **Launchers, app stores and other apps** that can simply be installed. Each one in the image
   is one more thing that can break a monthly update.

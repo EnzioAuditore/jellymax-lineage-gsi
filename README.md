@@ -48,6 +48,10 @@ Details and the list of tried apps are in [TESTED.md](TESTED.md).
 - The GSI base trusts apps signed by two well-known GSI developers like system apps, for their IMS
   add-ons. Calls work here without those apps. To switch it off: Treble settings, *Misc*,
   *Security*, turn off both *Trust apps signed by...* switches and reboot.
+- The GSI base reports the bootloader as locked to apps, although it is not. That is a property
+  only, real attestation still shows the truth.
+- If the phone has not finished booting after three minutes, the GSI base opens `adb` without asking,
+  so that a hanging build can be repaired. It closes again once the boot completes.
 
 ## Building
 

@@ -37,7 +37,9 @@ optional part, and the permission for work profiles.
 
 ## Apps that are picky about the phone
 
-All with microG, without root and without Play Integrity workarounds.
+All with microG and without root. Nothing was added to pass Play Integrity, but the GSI base reports
+the bootloader as locked and the build as signed for release, and that switch was left at its default.
+Some of these apps may depend on it.
 
 | App | Result |
 |---|---|
