@@ -1,0 +1,33 @@
+From d29386bceff44d6ddc9e43dd6446f48305692297 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 14:36:04 +0100
+Subject: [PATCH] init: do not lose /vendor_dlkm when switching root
+
+Mounts below one that has already been moved are skipped, but the check only
+compared the start of the path: /vendor_dlkm was taken for a part of /vendor
+and stayed behind. The first stage never notices, since it switches root before
+it mounts these. A system installed by phh-ota switches again afterwards, so it
+came up without the kernel modules of the vendor, and without a GPU driver
+surfaceflinger aborted forever.
+---
+ init/switch_root.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/init/switch_root.cpp b/init/switch_root.cpp
+index 86fad80af..31ea38b50 100644
+--- a/init/switch_root.cpp
++++ b/init/switch_root.cpp
+@@ -56,7 +56,9 @@ std::vector<std::string> GetMounts(const std::string& new_root) {
+ 
+         // Move operates on subtrees, so do not try to move children of other mounts.
+         if (std::find_if(result.begin(), result.end(), [&mentry](const auto& older_mount) {
+-                return StartsWith(mentry->mnt_dir, older_mount);
++                // With the slash: /vendor_dlkm is not below /vendor
++                return mentry->mnt_dir == older_mount ||
++                       StartsWith(mentry->mnt_dir, older_mount + "/");
+             }) != result.end()) {
+             continue;
+         }
+-- 
+2.43.0
+
