@@ -48,12 +48,12 @@ All with microG, without root and without Play Integrity workarounds.
 
 Banks change their checks at any time. Keep a second way to reach your money.
 
-## Does not work, or needs a hand
+## Does not work
 
 - Anything that needs Play Integrity to pass, such as Google Wallet payments. Not tried, but the
   unlocked bootloader rules it out.
-- The level line in the camera is visibly tilted out of the box and has to be calibrated by hand.
-  Not known yet whether stock has the same problem.
+- The level line in the camera is visibly tilted out of the box. Being looked into: neither the cause
+  nor a way to calibrate it is confirmed yet, and stock has not been compared.
 - `adb root` drops the USB connection and does not survive plugging the cable in again.
 
 ## Not tested yet
