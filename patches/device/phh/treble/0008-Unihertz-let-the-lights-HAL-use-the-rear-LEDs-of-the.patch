@@ -1,0 +1,38 @@
+From d72dc0e07006e29579ace1eabd91e8949b5b8cbd Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 19:29:18 +0100
+Subject: [PATCH] Unihertz: let the lights HAL use the rear LEDs of the Jelly
+ Max
+
+They only worked while charging. For a notification the HAL got "avc: denied
+{ read write }" on brightness, which carries the generic sysfs label.
+---
+ phh-on-boot.sh | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/phh-on-boot.sh b/phh-on-boot.sh
+index 8d807d2..ab13c2b 100644
+--- a/phh-on-boot.sh
++++ b/phh-on-boot.sh
+@@ -189,6 +189,18 @@ if [ -e /proc/nvt_fw_version ] && getprop ro.vendor.build.fingerprint | grep -q
+     log -t phh-on-boot "cycled the screen to reload the novatek touch firmware"
+ fi
+ 
++# unihertz jelly max: the rear leds sit on an i2c chip whose sysfs path has no
++# label of its own, so the lights hal may not write to them and notifications
++# never light them up. the hal opens the files each time, no restart needed.
++if getprop ro.vendor.build.fingerprint | grep -q -e Unihertz/;then
++    for led in red green blue; do
++        for f in brightness blink trigger; do
++            [ -e "/sys/class/leds/$led/$f" ] && \
++                chcon u:object_r:sysfs_leds:s0 "/sys/class/leds/$led/$f"
++        done
++    done
++fi
++
+ [ "$is_pixel" = false ] && sleep 10
+ 
+ minijailSrc=/system/system_ext/apex/com.android.vndk.v28/lib/libminijail.so
+-- 
+2.43.0
+

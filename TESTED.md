@@ -27,7 +27,7 @@ on the later builds.
 | Wi-Fi, Bluetooth | connect |
 | GPS | position from satellites indoors; GPS, GLONASS, Galileo and BeiDou all seen |
 | NFC | reads cards |
-| Rear LEDs | pulse red when a charger is connected |
+| Rear LEDs | pulse red when a charger is connected. For a notification too, once the fix was applied by hand; the image that contains it is still to be tried. All three colours light up |
 | Tracker blocking | on mobile data: names on the list do not resolve, others do; lookups keep working with the app killed; filter is back after a reboot without opening the app |
 | Red button | short press, double tap and long press do what is chosen under *System*, *Buttons*, also on the lock screen |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
@@ -58,8 +58,7 @@ Banks change their checks at any time. Keep a second way to reach your money.
   unlocked bootloader rules it out.
 - The level line in the camera is visibly tilted out of the box. Being looked into: neither the cause
   nor a way to calibrate it is confirmed yet, and stock has not been compared.
-- Rear LEDs for notifications: stayed dark in a first try without a charger. Settings and cause not
-  looked into yet.
+- Rear LEDs for notifications in images up to 20261228: they stay dark. Fixed in newer ones.
 - `adb root` in images up to 20261228: adb is gone until rooted debugging is switched off again. Fixed
   in newer ones.
 
