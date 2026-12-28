@@ -3,8 +3,8 @@
 Build scripts for an unofficial LineageOS image for the Jelly Max (MT6878, `g78v78c2k`),
 meant to be rebuilt every month so the Android side of the phone keeps getting security patches.
 
-> **Status:** the first build (2026-12-27, patch level 2026-12-01) boots and works on a Jelly Max
-> EEA with stock V01.00.07 underneath.
+> **Status:** in daily use on one Jelly Max EEA with stock V01.00.07 underneath, since 2026-12-27.
+> Going back to stock has not been tried yet, see [Installing](#installing).
 
 This is a GSI: it replaces the system partition only. Kernel, vendor and modem stay Unihertz's.
 Not affiliated with LineageOS or Unihertz.
@@ -33,6 +33,18 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | Banking apps (with microG) | Erste, N26 and Alior work, Revolut refuses the unlocked bootloader |
 
 Details and the list of tried apps are in [TESTED.md](TESTED.md).
+
+## Before you trust an image
+
+- The images in the releases are signed with my keys, and you take my word for what is in them.
+  If that is not enough, build your own. Switching between my images and your own means wiping the
+  phone, because the keys differ.
+- The bootloader stays unlocked. Whoever has the phone in their hands can flash something else.
+- It is a `userdebug` build, like most unofficial ones: once USB debugging is allowed for a
+  computer, that computer can do more than on a stock phone.
+- The GSI base trusts apps signed by two well-known GSI developers like system apps, for their IMS
+  add-ons. Calls work here without those apps. To switch it off: Treble settings, *Misc*,
+  *Security*, turn off both *Trust apps signed by...* switches and reboot.
 
 ## Building
 
@@ -103,7 +115,10 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
 
 - Download the stock firmware for your region (EEA or non-EEA), matching the version on your
   phone or newer. Without it there is no way back.
-- Check that SP Flash Tool v6 sees the phone.
+- Know that the way back is untested. SP Flash Tool 6.2316 could not read this phone on two
+  computers. [mtkclient](https://github.com/bkerler/mtkclient) on Linux could, so make a backup of
+  the partitions with it first, above all `nvram`, `nvdata`, `nvcfg`, `proinfo`, `protect1` and
+  `protect2`. They hold the IMEI and calibration data. Keep them private.
 - Do not use *Format All + Download* in SP Flash Tool. It erases the IMEI and calibration data.
 - Never lock the bootloader while this image is installed.
 
@@ -120,7 +135,12 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
    ```bash
    fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
    ```
-3. Flash the system from fastbootd:
+3. Download the image and its `.sha256` file from the releases, check and unpack it:
+   ```bash
+   sha256sum -c lineage-24.0-XXXXXXXX-UNOFFICIAL-jellymax-gsi.img.xz.sha256
+   unxz -k lineage-24.0-XXXXXXXX-UNOFFICIAL-jellymax-gsi.img.xz
+   ```
+4. Flash the system from fastbootd:
    ```bash
    fastboot reboot fastboot
    fastboot flash system lineage-24.0-XXXXXXXX-UNOFFICIAL-jellymax-gsi.img
@@ -128,9 +148,9 @@ move the pins together. TrebleDroid reworked its `android-17.0` branch on 2026-1
    If it reports too little space, delete the stock `product` partition of the active slot
    (`fastboot getvar current-slot`) with `fastboot delete-logical-partition product_a` or
    `product_b`, then flash again.
-4. Choose *Enter recovery*, wipe data, reboot.
+5. Choose *Enter recovery*, wipe data, reboot.
 
-Monthly updates: step 3 only, no wipe, as long as the keys are the same.
+Monthly updates: steps 3 and 4 only, then `fastboot reboot`, no wipe, as long as the keys are the same.
 
 ### microG and F-Droid
 
