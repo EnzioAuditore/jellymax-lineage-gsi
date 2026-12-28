@@ -1,4 +1,4 @@
-From fd9b4991b53fbcd775bb222a605839693c23a3b1 Mon Sep 17 00:00:00 2001
+From 73e3276f6fe7dcc5ccc7896d9985daf23d7a6299 Mon Sep 17 00:00:00 2001
 From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
 Date: Mon, 28 Dec 2026 13:13:13 +0100
 Subject: [PATCH] phh-ota: count boots, report results, never overwrite the
@@ -19,10 +19,10 @@ Needs the matching change in system/core.
 ---
  base.mk                |   1 +
  ota/phh-ota-guard.sh   |  25 +++++
- ota/phh-ota.cpp        | 209 ++++++++++++++++++++++++++---------------
+ ota/phh-ota.cpp        | 210 ++++++++++++++++++++++++++---------------
  ota/phh-ota.rc         |  11 +++
  sepolicy/file_contexts |   1 +
- 5 files changed, 170 insertions(+), 77 deletions(-)
+ 5 files changed, 171 insertions(+), 77 deletions(-)
  create mode 100755 ota/phh-ota-guard.sh
 
 diff --git a/base.mk b/base.mk
@@ -69,15 +69,16 @@ index 0000000..caf2b5a
 +sleep 60
 +echo b > /proc/sysrq-trigger
 diff --git a/ota/phh-ota.cpp b/ota/phh-ota.cpp
-index 895a897..b2d1a7c 100644
+index 895a897..184e3d8 100644
 --- a/ota/phh-ota.cpp
 +++ b/ota/phh-ota.cpp
-@@ -9,20 +9,137 @@
+@@ -9,20 +9,138 @@
  #include <fcntl.h>
  #include <libfiemap/image_manager.h>
  #include <android-base/file.h>
 +#include <android-base/properties.h>
 +#include <android-base/strings.h>
++#include <android-base/unique_fd.h>
  
  using namespace std::chrono_literals;
  using namespace std::string_literals;
@@ -119,7 +120,7 @@ index 895a897..b2d1a7c 100644
 +static bool writeState(const std::string& name, const std::string& value) {
 +    android::base::unique_fd fd(open((kStateDir + name).c_str(),
 +                O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600));
-+    return fd != -1 && android::base::WriteStringToFd(value, fd) && fsync(fd) == 0;
++    return fd != -1 && android::base::WriteStringToFd(value, fd) && fsync(fd.get()) == 0;
 +}
 +
 +static int finish(const std::string& command, bool ok) {
@@ -217,7 +218,7 @@ index 895a897..b2d1a7c 100644
  }
  
  int main(int argc, char **argv) {
-@@ -31,80 +148,18 @@ int main(int argc, char **argv) {
+@@ -31,80 +149,18 @@ int main(int argc, char **argv) {
  	mkdir("/data/gsi/phh", 0771);
  	chown("/data/gsi/phh", 0, 1000);
  

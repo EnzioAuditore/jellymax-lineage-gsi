@@ -1,4 +1,4 @@
-From 1c333e3c358cbe7a352ca1d0c0a0794a48ed9ca7 Mon Sep 17 00:00:00 2001
+From 5778ed9cd1280b8a8b1e775b7c6f436163b75723 Mon Sep 17 00:00:00 2001
 From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
 Date: Mon, 28 Dec 2026 13:13:13 +0100
 Subject: [PATCH] init: go back when a system installed by phh-ota does not
@@ -16,7 +16,7 @@ back to the system partition, which then took itself for the copy.
  1 file changed, 57 insertions(+), 7 deletions(-)
 
 diff --git a/init/selinux.cpp b/init/selinux.cpp
-index dcea8143b..36d15ea0d 100644
+index dcea8143b..588efd051 100644
 --- a/init/selinux.cpp
 +++ b/init/selinux.cpp
 @@ -854,17 +854,64 @@ void LoadSelinuxPolicyMicrodroid() {
@@ -40,7 +40,7 @@ index dcea8143b..36d15ea0d 100644
 +static bool phhOtaWrite(const std::string& name, const std::string& value) {
 +    unique_fd fd(open(("/metadata/phh/" + name).c_str(),
 +                      O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600));
-+    return fd != -1 && base::WriteStringToFd(value, fd) && fsync(fd) == 0;
++    return fd != -1 && base::WriteStringToFd(value, fd) && fsync(fd.get()) == 0;
 +}
 +
 +static std::string phhOtaPickSlot() {
