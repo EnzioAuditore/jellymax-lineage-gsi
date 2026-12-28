@@ -1,0 +1,35 @@
+From 99224e32e82449b6fb70b2c650f73fa0b0b4abdd Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:18:53 +0100
+Subject: [PATCH] su: make the domain permissive again
+
+The GSI patches drop this for user builds. Ours is a userdebug build, where
+"adb root" moves adbd into the su domain. Enforcing, it may not even listen on
+its own authentication socket: adbd aborts on every start and adb is gone until
+rooted debugging is switched off again.
+
+This is what LineageOS ships. Rooted debugging stays off until the user turns
+it on in the developer options.
+---
+ private/su.te | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+diff --git a/private/su.te b/private/su.te
+index 8a18a92aa..69c68fc36 100644
+--- a/private/su.te
++++ b/private/su.te
+@@ -30,9 +30,8 @@ userdebug_or_eng(`
+   typeattribute su_virtualizationmanager treble_labeling_violators;
+   typeattribute su_virtmgr_crosvm treble_labeling_violators;
+ 
+-  # do not declare su as permissive. the su binary is not included in GSI
+-  # builds (treble_arm64_bvN = no su) so the domain is never entered, and
+-  # permissive domains are rejected by the build system in user builds.
++  # su is also permissive to permit setenforce.
++  permissive su;
+ 
+   app_domain(su)
+ 
+-- 
+2.43.0
+
