@@ -13,9 +13,8 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
       does not. Push messages still to be tried.
 - [x] **Tracker blocking with Advanced Privacy** from /e/OS. Without its fake location, which needs
       changes to the framework and to microG.
-- [ ] **Red button:** camera on a press, ringer mode on a long press, torch on a double tap, each to be
-      changed under *System*, *Buttons*, without an extra app. The button works with the first
-      version; the double tap and the torch wait for a build and a test.
+- [x] **Red button:** camera on a press, ringer mode on a long press, torch on a double tap, each to be
+      changed under *System*, *Buttons*, without an extra app.
 
 ## Next
 

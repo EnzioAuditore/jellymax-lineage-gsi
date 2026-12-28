@@ -26,6 +26,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | NFC | reads cards, payments not tested |
 | GPS | works (GPS, GLONASS, Galileo, BeiDou) |
 | VoLTE, 5G | not tested on this build yet |
+| Red button | short press, double tap and long press can be set under *System*, *Buttons* |
 | Rear LEDs | pulse red while charging, nothing else tried |
 | Play Integrity | not possible, the bootloader stays unlocked |
 | Tracker blocking | works system-wide through Advanced Privacy, without using the VPN slot |
@@ -180,4 +181,5 @@ That covers the scripts, the manifest and the patches written for the Jelly Max,
 
 The upstream manifest, patches and key script are downloaded at build time, not copied here. They,
 and everything else that ends up in an image, keep their own licenses. Some of the TrebleDroid
-and GSI repositories state none.
+and GSI repositories state none. [SOURCES.md](SOURCES.md) says where to get the source code of an
+image.

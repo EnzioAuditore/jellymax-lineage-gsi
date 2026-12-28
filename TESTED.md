@@ -5,16 +5,17 @@ and with other carriers. Reports are welcome as issues: please add your stock ve
 build date.
 
 **Phone:** Unihertz Jelly Max EEA, stock V01.00.07 underneath, bootloader unlocked, not rooted.
-**Image:** `lineage-24.0-20261227` (three builds of that day), Android 17, patch level 2026-12-01. The vendor partition is
-still Unihertz's, with patch level 2025-10-05.
-**Tested on:** 2026-12-27.
+**Images:** `lineage-24.0-20261227` and `lineage-24.0-20261228`, Android 17, patch level 2026-12-01.
+The vendor partition is still Unihertz's, with patch level 2025-10-05.
+**Tested on:** 2026-12-27 and 2026-12-28. Most points were checked on the first day and not repeated
+on the later builds.
 
 ## Works
 
 | What | How it was checked |
 |---|---|
 | Boot, first setup | after a data wipe, coming from another GSI |
-| Update without a wipe | second build flashed over the first, data kept; both had the same patch level |
+| Update without a wipe | several builds flashed over each other, data kept; all had the same patch level |
 | Fingerprint reader | enrolled and used to unlock |
 | Telephoto camera | in the LineageOS camera and in another app, with the main lens covered |
 | Calls | sound in both directions, no extra app or setting |
@@ -25,7 +26,7 @@ still Unihertz's, with patch level 2025-10-05.
 | NFC | reads cards |
 | Rear LEDs | pulse red when a charger is connected |
 | Tracker blocking | on mobile data: names on the list do not resolve, others do; lookups keep working with the app killed; filter is back after a reboot without opening the app |
-| Red button | action chosen under *System*, *Buttons*; long press for the camera tried |
+| Red button | short press, double tap and long press do what is chosen under *System*, *Buttons*, also on the lock screen |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
 | Push registration | works once *Google device registration* and *Cloud Messaging* are on |
 | Google Maps | runs with microG and shows the position |
@@ -63,3 +64,4 @@ Banks change their checks at any time. Keep a second way to reach your money.
 - Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`
   timeout) on two computers, while [mtkclient](https://github.com/bkerler/mtkclient) on Linux could.
 - Rear LEDs for notifications
+- Red button with the screen off
