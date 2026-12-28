@@ -25,6 +25,7 @@ still Unihertz's, with patch level 2025-10-05.
 | NFC | reads cards |
 | Rear LEDs | pulse red when a charger is connected |
 | Tracker blocking | on mobile data: names on the list do not resolve, others do; lookups keep working with the app killed; filter is back after a reboot without opening the app |
+| Red button | action chosen under *System*, *Buttons*; long press for the camera tried |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
 | Push registration | works once *Google device registration* and *Cloud Messaging* are on |
 | Google Maps | runs with microG and shows the position |

@@ -1,0 +1,120 @@
+From 5022f09fc99d13ae99e4a1666ff82a08509438e4 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:33:48 +0100
+Subject: [PATCH] Support a double tap and the torch on the assist key
+
+Used by the red button of the Jelly Max. The double tap toggles the torch
+by default. A single tap only waits for a second one when an action is set
+for the double tap.
+---
+ .../server/policy/PhoneWindowManager.java     | 31 +++++++++++++++----
+ 1 file changed, 25 insertions(+), 6 deletions(-)
+
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index e17c6ae..0ef8c9d 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -686,6 +686,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     private Action mMenuLongPressAction;
+     private Action mAssistPressAction;
+     private Action mAssistLongPressAction;
++    private Action mAssistDoubleTapAction = Action.NOTHING; // without an assist key
+     private Action mAppSwitchPressAction;
+     private Action mAppSwitchLongPressAction;
+     private Action mEdgeLongSwipeAction;
+@@ -1034,6 +1035,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             resolver.registerContentObserver(LineageSettings.System.getUriFor(
+                     LineageSettings.System.KEY_ASSIST_LONG_PRESS_ACTION), false, this,
+                     UserHandle.USER_ALL);
++            resolver.registerContentObserver(LineageSettings.System.getUriFor(
++                    LineageSettings.System.KEY_ASSIST_DOUBLE_TAP_ACTION), false, this,
++                    UserHandle.USER_ALL);
+             resolver.registerContentObserver(LineageSettings.System.getUriFor(
+                     LineageSettings.System.KEY_APP_SWITCH_ACTION), false, this,
+                     UserHandle.USER_ALL);
+@@ -1784,9 +1788,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         }
+     }
+ 
+-    private void assistPress() {
+-        if (canPerformKeyAction(mAssistPressAction)) {
+-            if (mAssistPressAction != Action.APP_SWITCH) {
++    private void assistPress(Action action) {
++        if (canPerformKeyAction(action)) {
++            if (action != Action.APP_SWITCH) {
+                 cancelPreloadRecentApps();
+             }
+             long now = SystemClock.uptimeMillis();
+@@ -1794,7 +1798,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                     KeyEvent.KEYCODE_ASSIST, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                     KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD);
+ 
+-            performKeyAction(mAssistPressAction, event,
++            performKeyAction(action, event,
+                     AssistUtils.INVOCATION_TYPE_ASSIST_BUTTON);
+         }
+     }
+@@ -2303,6 +2307,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                 return false;
+             case PLAY_PAUSE_MUSIC:
+             case CYCLE_RINGER_MODE:
++            case TORCH:
+                 return true;
+             case LAUNCH_CAMERA:
+             case SLEEP:
+@@ -2373,6 +2378,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             case CYCLE_RINGER_MODE:
+                 cycleRingerMode();
+                 break;
++            case TORCH:
++                toggleTorch();
++                break;
+             default:
+                 break;
+         }
+@@ -3095,6 +3103,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             return mAssistLongPressAction != Action.NOTHING;
+         }
+ 
++        @Override
++        public int getMaxMultiPressCount() {
++            // Waiting for a second tap delays the first one, so only do it when it is used.
++            return mAssistDoubleTapAction != Action.NOTHING ? 2 : 1;
++        }
++
+         @Override
+         public void onKeyGesture(@NonNull SingleKeyGestureEvent event) {
+             if (event.getAction() != ACTION_COMPLETE) {
+@@ -3102,7 +3116,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             }
+             switch (event.getType()) {
+                 case SINGLE_KEY_GESTURE_TYPE_PRESS:
+-                    assistPress();
++                    assistPress(event.getPressCount() > 1
++                            ? mAssistDoubleTapAction : mAssistPressAction);
+                     break;
+                 case SINGLE_KEY_GESTURE_TYPE_LONG_PRESS:
+                     assistLongPress();
+@@ -3400,6 +3415,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             mAssistLongPressAction = Action.fromSettings(resolver,
+                     LineageSettings.System.KEY_ASSIST_LONG_PRESS_ACTION,
+                     mAssistLongPressAction);
++            mAssistDoubleTapAction = Action.fromSettings(resolver,
++                    LineageSettings.System.KEY_ASSIST_DOUBLE_TAP_ACTION,
++                    Action.TORCH);
+         }
+         if (hasAppSwitch) {
+             mAppSwitchPressAction = Action.fromSettings(resolver,
+@@ -5575,7 +5593,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+                     if (!keyguardOn()) {
+                         if (mAssistPressAction == Action.APP_SWITCH
+-                                || mAssistLongPressAction == Action.APP_SWITCH) {
++                                || mAssistLongPressAction == Action.APP_SWITCH
++                                || mAssistDoubleTapAction == Action.APP_SWITCH) {
+                             preloadRecentApps();
+                         }
+                     }
+-- 
+2.43.0
+

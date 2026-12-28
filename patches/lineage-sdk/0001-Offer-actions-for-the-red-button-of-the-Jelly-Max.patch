@@ -1,17 +1,20 @@
-From 741bd855e3952e59a0484caafca5dcb5123bcdb3 Mon Sep 17 00:00:00 2001
+From 7f21da095e94cd0b2f36613b3b23656a1b662635 Mon Sep 17 00:00:00 2001
 From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 01:56:44 +0100
+Date: Mon, 28 Dec 2026 10:36:44 +0100
 Subject: [PATCH] Offer actions for the red button of the Jelly Max
 
 The button reports itself as an assist key (see device/phh/treble), which
-has settings for a short and a long press under System, Buttons. Default:
-nothing on a short press, the camera on a long one.
+has settings under System, Buttons. Add a double tap and the torch to them.
+Default: the camera on a press, the ringer mode on a long press and the
+torch on a double tap.
 ---
- lineage/res/res/values/config.xml | 8 ++++----
- 1 file changed, 4 insertions(+), 4 deletions(-)
+ lineage/res/res/values/config.xml                 | 15 +++++++++++----
+ .../java/lineageos/providers/LineageSettings.java | 14 +++++++++++++-
+ .../internal/util/DeviceKeysConstants.java        |  3 ++-
+ 3 files changed, 26 insertions(+), 6 deletions(-)
 
 diff --git a/lineage/res/res/values/config.xml b/lineage/res/res/values/config.xml
-index a936677..14be1f8 100644
+index a936677..51780d9 100644
 --- a/lineage/res/res/values/config.xml
 +++ b/lineage/res/res/values/config.xml
 @@ -136,7 +136,7 @@
@@ -32,24 +35,125 @@ index a936677..14be1f8 100644
  
      <!-- Control the behavior when the user long presses the back button.
              0 - Nothing
-@@ -276,7 +276,7 @@
+@@ -168,6 +168,7 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+@@ -189,6 +190,7 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+@@ -210,6 +212,7 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+@@ -231,6 +234,7 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+@@ -252,6 +256,7 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+@@ -273,10 +278,11 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
           This needs to match the enums in
           sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
      -->
 -    <integer name="config_pressOnAssistBehavior">3</integer>
-+    <integer name="config_pressOnAssistBehavior">0</integer>
++    <integer name="config_pressOnAssistBehavior">6</integer>
  
      <!-- Control the behavior when the user long presses the assistant (search) button.
              0 - Nothing
-@@ -297,7 +297,7 @@
+@@ -294,10 +300,11 @@
+             12 - Screenshot
+             13 - Partial screenshot
+             14 - Cycle ringer mode
++            15 - Toggle torch
           This needs to match the enums in
           sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
      -->
 -    <integer name="config_longPressOnAssistBehavior">4</integer>
-+    <integer name="config_longPressOnAssistBehavior">6</integer>
++    <integer name="config_longPressOnAssistBehavior">14</integer>
  
      <!-- Indicates that the device has Single-stage Camera key
           (without "Focus" state) instead of Dual-stage. -->
+diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
+index ca9b4e1..6f5d0dd 100644
+--- a/sdk/src/java/lineageos/providers/LineageSettings.java
++++ b/sdk/src/java/lineageos/providers/LineageSettings.java
+@@ -374,7 +374,7 @@ public final class LineageSettings {
+             new InclusiveIntegerRangeValidator(0, 86400);
+ 
+     private static final Validator sHardwareKeyActionvalidator =
+-            new InclusiveIntegerRangeValidator(0, 14);
++            new InclusiveIntegerRangeValidator(0, 15);
+ 
+     private static final Validator sAlwaysTrueValidator = new Validator() {
+         @Override
+@@ -1242,6 +1242,16 @@ public final class LineageSettings {
+         public static final Validator KEY_ASSIST_LONG_PRESS_ACTION_VALIDATOR =
+                 sHardwareKeyActionvalidator;
+ 
++        /**
++         * Action to perform when the assistant (search) key is double-tapped. (Default is 15)
++         * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
++         */
++        public static final String KEY_ASSIST_DOUBLE_TAP_ACTION = "key_assist_double_tap_action";
++
++        /** @hide */
++        public static final Validator KEY_ASSIST_DOUBLE_TAP_ACTION_VALIDATOR =
++                sHardwareKeyActionvalidator;
++
+         /**
+          * Action to perform when the app switch key is pressed. (Default is 2)
+          * (Default can be configured via config_pressOnAssistBehavior)
+@@ -2184,6 +2194,8 @@ public final class LineageSettings {
+             VALIDATORS.put(KEY_ASSIST_ACTION, KEY_ASSIST_ACTION_VALIDATOR);
+             VALIDATORS.put(KEY_ASSIST_LONG_PRESS_ACTION,
+                     KEY_ASSIST_LONG_PRESS_ACTION_VALIDATOR);
++            VALIDATORS.put(KEY_ASSIST_DOUBLE_TAP_ACTION,
++                    KEY_ASSIST_DOUBLE_TAP_ACTION_VALIDATOR);
+             VALIDATORS.put(KEY_APP_SWITCH_ACTION, KEY_APP_SWITCH_ACTION_VALIDATOR);
+             VALIDATORS.put(KEY_APP_SWITCH_LONG_PRESS_ACTION,
+                     KEY_APP_SWITCH_LONG_PRESS_ACTION_VALIDATOR);
+diff --git a/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java b/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
+index 6ccd834..edb350f 100644
+--- a/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
++++ b/sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java
+@@ -29,7 +29,8 @@ public class DeviceKeysConstants {
+         PLAY_PAUSE_MUSIC,
+         SCREENSHOT,
+         PARTIAL_SCREENSHOT,
+-        CYCLE_RINGER_MODE;
++        CYCLE_RINGER_MODE,
++        TORCH;
+ 
+         public static Action fromIntSafe(int id) {
+             if (id < NOTHING.ordinal() || id > Action.values().length) {
 -- 
 2.43.0
 
