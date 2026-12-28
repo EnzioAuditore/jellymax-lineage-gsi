@@ -17,6 +17,7 @@ on the later builds.
 | Boot, first setup | after a data wipe, coming from another GSI |
 | Update without a wipe | several builds flashed over each other, data kept; all had the same patch level |
 | Fingerprint reader | enrolled and used to unlock |
+| Main and front camera | take photos |
 | Telephoto camera | in the LineageOS camera and in another app, with the main lens covered |
 | Calls | sound in both directions, no extra app or setting |
 | SMS | works |
@@ -58,7 +59,7 @@ Banks change their checks at any time. Keep a second way to reach your money.
 - Paying at a terminal
 - Advanced Privacy: hiding the IP address, behaviour with a hung (not killed) app
 - VoLTE and 5G
-- Photo and video quality, front camera beyond being detected
+- Photo quality compared with stock, video recording
 - Battery life
 - Update to a newer patch level (due in January 2027)
 - Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`

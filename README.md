@@ -21,7 +21,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | Feature | Status |
 |---|---|
 | Fingerprint reader | works |
-| Main and front camera | detected, photos not tested on this build yet |
+| Main and front camera | take photos, quality not compared with stock |
 | Telephoto camera | works, also in the LineageOS camera |
 | Calls, SMS | work without extra steps |
 | Mobile data | works, off by default after the first boot |
