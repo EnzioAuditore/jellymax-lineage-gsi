@@ -30,7 +30,7 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | GPS | works (GPS, GLONASS, Galileo, BeiDou) |
 | VoLTE, 5G | not tested on this build yet |
 | Red button | short press, double tap and long press can be set under *System*, *Buttons* |
-| Rear LEDs | pulse red while charging, nothing else tried |
+| Rear LEDs | pulse red while charging, stay dark for notifications |
 | Play Integrity | not possible, the bootloader stays unlocked |
 | Tracker blocking | works system-wide through Advanced Privacy, without using the VPN slot |
 | Banking apps (with microG) | Erste, N26 and Alior work, Revolut refuses the unlocked bootloader |

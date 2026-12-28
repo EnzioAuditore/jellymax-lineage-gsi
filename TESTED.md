@@ -58,6 +58,8 @@ Banks change their checks at any time. Keep a second way to reach your money.
   unlocked bootloader rules it out.
 - The level line in the camera is visibly tilted out of the box. Being looked into: neither the cause
   nor a way to calibrate it is confirmed yet, and stock has not been compared.
+- Rear LEDs for notifications: stayed dark in a first try without a charger. Settings and cause not
+  looked into yet.
 - `adb root` in images up to 20261228: adb is gone until rooted debugging is switched off again. Fixed
   in newer ones.
 
@@ -71,5 +73,4 @@ Banks change their checks at any time. Keep a second way to reach your money.
 - Update to a newer patch level (due in January 2027)
 - Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`
   timeout) on two computers, while [mtkclient](https://github.com/bkerler/mtkclient) on Linux could.
-- Rear LEDs for notifications
 - Red button with the screen off
