@@ -13,6 +13,8 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
       does not. Push messages still to be tried.
 - [x] **Tracker blocking with Advanced Privacy** from /e/OS. Without its fake location, which needs
       changes to the framework and to microG.
+- [ ] **Red button:** choose its short and long press under *System*, *Buttons*, without an extra app.
+      Patched, waiting for a build and a test.
 
 ## Next
 

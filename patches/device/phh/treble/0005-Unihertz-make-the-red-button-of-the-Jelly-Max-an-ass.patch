@@ -1,0 +1,48 @@
+From 470480c59880b36ebac4dfc9d6ebe8286656db57 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 02:00:24 +0100
+Subject: [PATCH] Unihertz: make the red button of the Jelly Max an assist key
+
+The button is on the input device mtk-pmic-keys, which had no key layout of
+its own: Android fell back to Generic.kl, where code 249 is missing, and
+ignored the button. Use the Unihertz layout there too.
+
+Report the button as an assist key. LineageOS lets the user choose what
+that does, while for a camera key it only offers to open the camera.
+---
+ files/unihertz-mtk-kpd.kl.raw | 2 +-
+ rw-system.sh                  | 3 +++
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/files/unihertz-mtk-kpd.kl.raw b/files/unihertz-mtk-kpd.kl.raw
+index 5f010b1..9eb7482 100644
+--- a/files/unihertz-mtk-kpd.kl.raw
++++ b/files/unihertz-mtk-kpd.kl.raw
+@@ -9,5 +9,5 @@ key 116   POWER
+ # PTT - Remap to camera by default
+ # CAMERA is delivered to apps, so remapping via
+ # third-party apps is possible
+-key 249   CAMERA
++key 249   ASSIST
+ key 250   CAMERA
+diff --git a/rw-system.sh b/rw-system.sh
+index 0584a4a..0675f4b 100644
+--- a/rw-system.sh
++++ b/rw-system.sh
+@@ -252,10 +252,13 @@ changeKeylayout() {
+ 
+     if getprop ro.vendor.build.fingerprint | grep -q -e Unihertz/;then
+         cp /system/phh/unihertz-mtk-kpd.kl /mnt/phh/keylayout/mtk-kpd.kl
++        # the jelly max has its power and red button on this device instead
++        cp /system/phh/unihertz-mtk-kpd.kl /mnt/phh/keylayout/mtk-pmic-keys.kl
+         cp /system/phh/unihertz-mtk-tpd.kl /mnt/phh/keylayout/mtk-tpd.kl
+         cp /system/phh/unihertz-mtk-tpd-kpd.kl /mnt/phh/keylayout/mtk-tpd-kpd.kl
+         cp /system/phh/unihertz-fingerprint_key.kl /mnt/phh/keylayout/fingerprint_key.kl
+         chmod 0644 /mnt/phh/keylayout/mtk-kpd.kl
++        chmod 0644 /mnt/phh/keylayout/mtk-pmic-keys.kl
+         chmod 0644 /mnt/phh/keylayout/mtk-tpd.kl
+         chmod 0644 /mnt/phh/keylayout/mtk-tpd-kpd.kl
+         chmod 0644 /mnt/phh/keylayout/fingerprint_key.kl
+-- 
+2.43.0
+

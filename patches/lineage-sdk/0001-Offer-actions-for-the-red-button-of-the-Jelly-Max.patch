@@ -1,0 +1,55 @@
+From 741bd855e3952e59a0484caafca5dcb5123bcdb3 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 01:56:44 +0100
+Subject: [PATCH] Offer actions for the red button of the Jelly Max
+
+The button reports itself as an assist key (see device/phh/treble), which
+has settings for a short and a long press under System, Buttons. Default:
+nothing on a short press, the camera on a long one.
+---
+ lineage/res/res/values/config.xml | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/lineage/res/res/values/config.xml b/lineage/res/res/values/config.xml
+index a936677..14be1f8 100644
+--- a/lineage/res/res/values/config.xml
++++ b/lineage/res/res/values/config.xml
+@@ -136,7 +136,7 @@
+             64 - Volume rocker
+          For example, a device with Home, Back and Menu keys would set this
+          config to 7. -->
+-    <integer name="config_deviceHardwareKeys">64</integer>
++    <integer name="config_deviceHardwareKeys">72</integer>
+ 
+     <!-- Hardware keys present on the device with the ability to wake, stored as a bit field.
+          This integer should equal the sum of the corresponding value for each
+@@ -150,7 +150,7 @@
+             64 - Volume rocker
+          For example, a device with Home, Back and Menu keys would set this
+          config to 7. -->
+-    <integer name="config_deviceHardwareWakeKeys">64</integer>
++    <integer name="config_deviceHardwareWakeKeys">72</integer>
+ 
+     <!-- Control the behavior when the user long presses the back button.
+             0 - Nothing
+@@ -276,7 +276,7 @@
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+-    <integer name="config_pressOnAssistBehavior">3</integer>
++    <integer name="config_pressOnAssistBehavior">0</integer>
+ 
+     <!-- Control the behavior when the user long presses the assistant (search) button.
+             0 - Nothing
+@@ -297,7 +297,7 @@
+          This needs to match the enums in
+          sdk/src/java/org/lineageos/internal/util/DeviceKeysConstants.java.
+     -->
+-    <integer name="config_longPressOnAssistBehavior">4</integer>
++    <integer name="config_longPressOnAssistBehavior">6</integer>
+ 
+     <!-- Indicates that the device has Single-stage Camera key
+          (without "Focus" state) instead of Dual-stage. -->
+-- 
+2.43.0
+
