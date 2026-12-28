@@ -9,6 +9,9 @@ meant to be rebuilt every month so the Android side of the phone keeps getting s
 This is a GSI: it replaces the system partition only. Kernel, vendor and modem stay Unihertz's.
 Not affiliated with LineageOS or Unihertz.
 
+**Download:** [releases](https://github.com/EnzioAuditore/jellymax-lineage-gsi/releases). Read
+[Before you trust an image](#before-you-trust-an-image) and [Installing](#installing) first.
+
 Plans are in [ROADMAP.md](ROADMAP.md).
 
 Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).

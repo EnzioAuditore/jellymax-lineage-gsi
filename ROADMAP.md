@@ -10,7 +10,7 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - [ ] **Finish the hardware checks:** VoLTE, 5G, NFC payments.
 - [ ] **microG check:** installs from the Treble settings and passes its self-check, except for the
       optional Services Framework proxy. Erste, N26 and Alior run, Revolut
-      does not. Push messages still to be tried.
+      does not. Push registration works, delivery over a longer time still to be watched.
 - [x] **Tracker blocking with Advanced Privacy** from /e/OS. Without its fake location, which needs
       changes to the framework and to microG.
 - [x] **Red button:** camera on a press, ringer mode on a long press, torch on a double tap, each to be
