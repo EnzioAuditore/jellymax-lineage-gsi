@@ -1,0 +1,13 @@
+{
+  "version": "20261229, patches 2026-12-01",
+  "date": 1798500963,
+  "variants": [
+    {
+      "name": "lineage_arm64_bvN4",
+      "url": "https://github.com/EnzioAuditore/jellymax-lineage-gsi/releases/download/20261229/lineage-24.0-20261229-UNOFFICIAL-jellymax-gsi.img.xz",
+      "size": 1034284324,
+      "raw_size": 2873663488,
+      "raw_sha256": "2803e44c500d2c7ffabdf04fa38abbe9247416800b19fc8046e210dcf53330b5"
+    }
+  ]
+}
