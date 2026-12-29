@@ -12,6 +12,8 @@ Not affiliated with LineageOS or Unihertz.
 **Download:** [releases](https://github.com/EnzioAuditore/jellymax-lineage-gsi/releases). Read
 [Before you trust an image](#before-you-trust-an-image) and [Installing](#installing) first.
 
+**Questions and reports:** [thread on XDA](https://xdaforums.com/t/gsi-17-unofficial-ota-lineageos-24-for-the-unihertz-jelly-max.4815494/).
+
 Plans are in [ROADMAP.md](ROADMAP.md).
 
 Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).

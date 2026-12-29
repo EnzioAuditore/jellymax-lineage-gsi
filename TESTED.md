@@ -16,7 +16,7 @@ on the later builds.
 |---|---|
 | Boot, first setup | after a data wipe, coming from another GSI |
 | Update without a wipe | several builds flashed over each other, data kept; all had the same patch level |
-| Booting an updated system from `/data` | on a test build, installed by hand and not through the updater |
+| Updates over the air | from a test build to 20261229 with the updater, over Wi-Fi, data kept |
 | Going back after a failed update | a test build that hung was restarted twice after seven minutes, then the phone started the previous system by itself, data kept |
 | Fingerprint reader | enrolled and used to unlock |
 | Main and front camera | take photos |

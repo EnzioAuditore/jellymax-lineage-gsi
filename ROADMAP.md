@@ -17,12 +17,12 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
       changed under *System*, *Buttons*, without an extra app.
 - [x] **Fewer default connections to Google:** the connectivity check of GrapheneOS and the NTP pool are
       on by default, and the keys of third-party IMS apps are no longer trusted.
+- [x] **Updates over the air,** signed, with an automatic way back when a new system does not start.
 
 ## Next
 
-1. **Updates over the air.** Installing, booting from the copy and going back by itself when the new
-   system hangs all work on the phone. Still to be seen: the download in the updater with a real
-   release, and whether the data stays readable when the phone goes back to an older patch level.
+1. **Going back to an older patch level.** When an update fails, the phone returns to the previous
+   system. Still to be seen with the January patches: does the data stay readable then?
 2. **"Make permanent" in the updater.** An update runs from a file in `/data` and the system partition
    stays old. Once a new system has proved itself, copy it to the partition, check it, start from
    there and delete the file, which gives back 4 GB.
