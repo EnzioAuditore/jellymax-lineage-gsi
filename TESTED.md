@@ -27,7 +27,7 @@ on the later builds.
 | Wi-Fi, Bluetooth | connect |
 | GPS | position from satellites indoors; GPS, GLONASS, Galileo and BeiDou all seen |
 | NFC | reads cards |
-| Rear LEDs | pulse red when a charger is connected. For a notification too, once the fix was applied by hand; the image that contains it is still to be tried. All three colours light up |
+| Rear LEDs | pulse red when a charger is connected and for a notification. Green and blue light up too when switched on by hand |
 | Tracker blocking | on mobile data: names on the list do not resolve, others do; lookups keep working with the app killed; filter is back after a reboot without opening the app |
 | Red button | short press, double tap and long press do what is chosen under *System*, *Buttons*, also on the lock screen |
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
