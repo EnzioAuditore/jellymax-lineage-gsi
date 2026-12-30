@@ -23,7 +23,8 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 
 1. **Going back to an older patch level.** When an update fails, the phone returns to the previous
    system. Still to be seen with the January patches: does the data stay readable then?
-2. **"Make permanent" in the updater.** An update runs from a file in `/data` and the system partition
+2. **"Make permanent" in the updater.** Written on the branch `permanent`, tested only in a
+   simulation so far, with power cuts at every step. Not on a phone yet. An update runs from a file in `/data` and the system partition
    stays old. Once a new system has proved itself, copy it to the partition, check it, start from
    there and delete the file, which gives back 4 GB.
    - Once per update, and the updater keeps reminding until it is done.

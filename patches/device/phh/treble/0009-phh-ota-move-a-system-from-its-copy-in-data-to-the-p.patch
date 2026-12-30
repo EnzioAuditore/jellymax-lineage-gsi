@@ -1,0 +1,581 @@
+From 15fea728b7bd31030f0eba4d56ba476cdb4f512d Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 18:18:43 +0100
+Subject: [PATCH] phh-ota: move a system from its copy in /data to the
+ partition
+
+An update runs from a file of 4 GB in /data for good, and the system
+partition gets older and older. "phh-ota make-permanent" writes the running
+system to the partition:
+
+- The old partition is not written to. The image goes to a new one next to
+  it, is read back from the storage and compared with the published checksum,
+  and only then do the two change places in the partition table.
+- The next boot starts from the partition. The copy is deleted when that boot
+  completes. After two that do not, init goes back to the copy.
+- If the phone goes off on the way, it starts from the copy as before, and
+  the next boot cleans up.
+
+rw-system.sh mounted the copy read-write at every boot and tried to grow its
+file system, which changed it. Leave it as it was published.
+
+switch-slot writes down the size and the checksum of the image for this.
+Needs the matching change in system/core.
+---
+ ota/Android.bp       |   5 ++
+ ota/permanent.cpp    | 144 +++++++++++++++++++++++++++++++++
+ ota/permanent.h      |  46 +++++++++++
+ ota/phh-ota-guard.sh |  13 ++-
+ ota/phh-ota.cpp      | 188 ++++++++++++++++++++++++++++++++++++++++++-
+ ota/phh-ota.rc       |   7 ++
+ rw-system.sh         |   4 +-
+ 7 files changed, 401 insertions(+), 6 deletions(-)
+ create mode 100644 ota/permanent.cpp
+ create mode 100644 ota/permanent.h
+
+diff --git a/ota/Android.bp b/ota/Android.bp
+index 741b553..ac59600 100644
+--- a/ota/Android.bp
++++ b/ota/Android.bp
+@@ -1,12 +1,17 @@
+ cc_binary {
+ 	name: "phh-ota",
+ 	srcs: [
++		"permanent.cpp",
+ 		"phh-ota.cpp",
+ 	],
+ 	shared_libs: [
+ 		"libfs_mgr",
+ 		"libbase",
++		"libcrypto",
+ 		"liblp",
+ 	],
++	static_libs: [
++		"libdm",
++	],
+ 	init_rc: ["phh-ota.rc"],
+ }
+diff --git a/ota/permanent.cpp b/ota/permanent.cpp
+new file mode 100644
+index 0000000..99c7f12
+--- /dev/null
++++ b/ota/permanent.cpp
+@@ -0,0 +1,144 @@
++#include "permanent.h"
++
++#include <stdlib.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <memory>
++#include <vector>
++
++#include <android-base/file.h>
++#include <android-base/parseint.h>
++#include <liblp/builder.h>
++#include <liblp/liblp.h>
++#include <openssl/evp.h>
++
++using android::fs_mgr::LinearExtent;
++using android::fs_mgr::MetadataBuilder;
++
++static constexpr size_t kChunk = 1024 * 1024;
++static constexpr size_t kAlignment = 4096;
++
++bool parseOtaImage(const std::string& text, OtaImage* image) {
++    const size_t colon = text.find(':');
++    if (colon == std::string::npos) return false;
++    image->sha256 = text.substr(colon + 1);
++    return android::base::ParseUint(text.substr(0, colon), &image->size) && image->size > 0 &&
++           image->size % kAlignment == 0 && image->sha256.size() == 64 &&
++           image->sha256.find_first_not_of("0123456789abcdef") == std::string::npos;
++}
++
++static bool writeTable(const SuperInfo& info, MetadataBuilder* builder) {
++    auto metadata = builder->Export();
++    if (!metadata) return false;
++    // The slot we are running from comes first, the others follow it, as in fastbootd. liblp keeps
++    // two copies per slot and writes them one after the other, so one of them is always intact.
++    const uint32_t slots = metadata->geometry.metadata_slot_count;
++    if (!UpdatePartitionTable(info.opener, info.super, *metadata, info.slot)) return false;
++    for (uint32_t i = 0; i < slots; i++) {
++        if (i != info.slot) UpdatePartitionTable(info.opener, info.super, *metadata, i);
++    }
++    return true;
++}
++
++SuperResult addPartition(const SuperInfo& info, const std::string& name, const std::string& like,
++                         uint64_t size) {
++    auto builder = MetadataBuilder::New(info.opener, info.super, info.slot);
++    if (!builder) return SuperResult::kError;
++    const auto* model = builder->FindPartition(like);
++    if (!model) return SuperResult::kError;
++
++    builder->RemovePartition(name);
++    auto* partition = builder->AddPartition(name, model->group_name(), model->attributes());
++    if (!partition) return SuperResult::kError;
++    if (!builder->ResizePartition(partition, size)) return SuperResult::kNoSpace;
++    return writeTable(info, builder.get()) ? SuperResult::kOk : SuperResult::kError;
++}
++
++bool removePartition(const SuperInfo& info, const std::string& name) {
++    auto builder = MetadataBuilder::New(info.opener, info.super, info.slot);
++    if (!builder) return false;
++    // Written even if it is gone: the table of the other slot may have missed the last change
++    builder->RemovePartition(name);
++    return writeTable(info, builder.get());
++}
++
++bool replacePartition(const SuperInfo& info, const std::string& from, const std::string& to) {
++    auto builder = MetadataBuilder::New(info.opener, info.super, info.slot);
++    if (!builder) return false;
++    const auto* source = builder->FindPartition(from);
++    const auto* target = builder->FindPartition(to);
++    if (!source || !target || source->size() == 0) return false;
++
++    std::vector<std::unique_ptr<LinearExtent>> extents;
++    for (const auto& extent : source->extents()) {
++        const auto* linear = extent->AsLinearExtent();
++        if (!linear) return false;
++        extents.push_back(std::make_unique<LinearExtent>(
++                linear->num_sectors(), linear->device_index(), linear->physical_sector()));
++    }
++    const std::string group = target->group_name();
++    const uint32_t attributes = target->attributes();
++
++    builder->RemovePartition(from);
++    builder->RemovePartition(to);
++    auto* partition = builder->AddPartition(to, group, attributes);
++    if (!partition) return false;
++    for (auto& extent : extents) partition->AddExtent(std::move(extent));
++    return writeTable(info, builder.get());
++}
++
++namespace {
++
++struct AlignedBuffer {
++    AlignedBuffer() { if (posix_memalign(&data, kAlignment, kChunk) != 0) data = nullptr; }
++    ~AlignedBuffer() { free(data); }
++    void* data;
++};
++
++}  // namespace
++
++// Reads the image, hands each piece to |sink| and compares the checksum at the end
++static bool readImage(int fd, const OtaImage& image,
++                      const std::function<bool(const void*, size_t)>& sink,
++                      const std::function<void(int)>& progress) {
++    AlignedBuffer buffer;
++    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
++    if (!buffer.data || !hash || EVP_DigestInit_ex(hash.get(), EVP_sha256(), nullptr) != 1) {
++        return false;
++    }
++
++    int last = -1;
++    for (uint64_t done = 0; done < image.size;) {
++        const size_t size = std::min<uint64_t>(kChunk, image.size - done);
++        if (!android::base::ReadFullyAtOffset(fd, buffer.data, size, done)) return false;
++        if (EVP_DigestUpdate(hash.get(), buffer.data, size) != 1) return false;
++        if (!sink(buffer.data, size)) return false;
++        done += size;
++        const int percent = 100 * done / image.size;
++        if (percent != last) progress(last = percent);
++    }
++
++    unsigned char digest[EVP_MAX_MD_SIZE];
++    unsigned int length = 0;
++    if (EVP_DigestFinal_ex(hash.get(), digest, &length) != 1) return false;
++    static const char* const kHex = "0123456789abcdef";
++    std::string hex;
++    for (unsigned int i = 0; i < length; i++) {
++        hex += kHex[digest[i] >> 4];
++        hex += kHex[digest[i] & 15];
++    }
++    return hex == image.sha256;
++}
++
++bool copyImage(int from, int to, const OtaImage& image, const std::function<void(int)>& progress) {
++    return lseek64(to, 0, SEEK_SET) == 0 &&
++           readImage(from, image, [to](const void* data, size_t size) {
++               return android::base::WriteFully(to, data, size);
++           }, progress) &&
++           fsync(to) == 0;
++}
++
++bool verifyImage(int fd, const OtaImage& image, const std::function<void(int)>& progress) {
++    return readImage(fd, image, [](const void*, size_t) { return true; }, progress);
++}
+diff --git a/ota/permanent.h b/ota/permanent.h
+new file mode 100644
+index 0000000..2945a56
+--- /dev/null
++++ b/ota/permanent.h
+@@ -0,0 +1,46 @@
++#pragma once
++
++#include <stdint.h>
++
++#include <functional>
++#include <string>
++
++#include <liblp/partition_opener.h>
++
++// Moves a system that runs from a copy in /data to the system partition.
++//
++// The old partition is never written to. The image goes to a new partition next to it, and only
++// when that has been read back and found to be good do the two change places in the partition
++// table. Until then a power cut costs nothing but some space, which the next attempt takes back.
++
++struct SuperInfo {
++    const android::fs_mgr::IPartitionOpener& opener;
++    std::string super;
++    uint32_t slot;
++};
++
++struct OtaImage {
++    uint64_t size = 0;
++    std::string sha256;
++};
++
++// "<size>:<sha256 in lower case hex>"
++bool parseOtaImage(const std::string& text, OtaImage* image);
++
++enum class SuperResult { kOk, kNoSpace, kError };
++
++// Adds a partition of the given size, with the group and the attributes of |like|. Replaces one
++// that an earlier attempt left behind.
++SuperResult addPartition(const SuperInfo& info, const std::string& name, const std::string& like,
++                         uint64_t size);
++
++bool removePartition(const SuperInfo& info, const std::string& name);
++
++// Gives the space of |from| to |to|, frees what |to| had before, and drops the name |from|.
++bool replacePartition(const SuperInfo& info, const std::string& from, const std::string& to);
++
++// Copies the image and fails unless what was read is the expected image. The progress is in percent.
++bool copyImage(int from, int to, const OtaImage& image, const std::function<void(int)>& progress);
++
++// Reads the image back from the storage itself. |fd| has to be opened with O_DIRECT.
++bool verifyImage(int fd, const OtaImage& image, const std::function<void(int)>& progress);
+diff --git a/ota/phh-ota-guard.sh b/ota/phh-ota-guard.sh
+index caf2b5a..5488d15 100755
+--- a/ota/phh-ota-guard.sh
++++ b/ota/phh-ota-guard.sh
+@@ -1,11 +1,16 @@
+ #!/system/bin/sh
+-# A freshly installed system that hangs would sit there until somebody holds the power button.
+-# Restart it instead: init counts the boots and goes back to the previous system by itself.
++# A freshly installed system that hangs, or one that has just moved to the system partition, would
++# sit there until somebody holds the power button. Restart it instead: init counts the boots and
++# goes back to the previous system by itself.
+ 
+ BOOT_TIMEOUT=420
+ 
+-[ -n "$PHH_OTA_SLOT" ] || exit 0
+-case "$(cat /metadata/phh/state 2>/dev/null)" in
++if [ -n "$PHH_OTA_SLOT" ]; then
++    counter=/metadata/phh/state
++else
++    counter=/metadata/phh/permanent
++fi
++case "$(cat "$counter" 2>/dev/null)" in
+     [0-9]*) ;;
+     *) exit 0 ;;
+ esac
+diff --git a/ota/phh-ota.cpp b/ota/phh-ota.cpp
+index 184e3d8..7fa9a6f 100644
+--- a/ota/phh-ota.cpp
++++ b/ota/phh-ota.cpp
+@@ -1,10 +1,13 @@
++#include <functional>
+ #include <string>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <sys/mount.h>
+ #include <sys/sysmacros.h>
+ #include <sys/xattr.h>
++#include <ctype.h>
+ #include <stdio.h>
++#include <string.h>
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include <libfiemap/image_manager.h>
+@@ -12,6 +15,12 @@
+ #include <android-base/properties.h>
+ #include <android-base/strings.h>
+ #include <android-base/unique_fd.h>
++#include <fs_mgr.h>
++#include <fs_mgr_dm_linear.h>
++#include <libdm/dm.h>
++#include <liblp/liblp.h>
++
++#include "permanent.h"
+ 
+ using namespace std::chrono_literals;
+ using namespace std::string_literals;
+@@ -21,6 +30,19 @@ using android::fiemap::IImageManager;
+ static const std::string kStateDir = "/metadata/phh/";
+ // Outcome of the last command, for the updater
+ static const std::string kResultProp = "sys.phh.ota.result";
++// Why it failed, when there is something the user can do about it
++static const std::string kErrorProp = "sys.phh.ota.error";
++// "<size>:<sha256>" of the image, from the signed list of updates
++static const std::string kImageProp = "sys.phh.ota.image";
++// "copy" or "partition": where the running system is
++static const std::string kSystemProp = "sys.phh.ota.system";
++// How far a system is on its way from the copy to the partition: "", "copying", "waiting" for the
++// restart, "done", or "failed" when it did not start from there
++static const std::string kPermanentProp = "sys.phh.ota.permanent";
++// "<step>:<percent>"
++static const std::string kProgressProp = "sys.phh.ota.progress";
++// Holds the image until it takes the place of the system partition
++static const std::string kNewPartition = "system_phhnew";
+ 
+ // The copy we are running from, set by init. "" when running from the system partition.
+ static std::string getCurrentSlot() {
+@@ -50,6 +72,14 @@ static bool writeState(const std::string& name, const std::string& value) {
+     return fd != -1 && android::base::WriteStringToFd(value, fd) && fsync(fd.get()) == 0;
+ }
+ 
++static void removeState(const std::string& name) {
++    unlink((kStateDir + name).c_str());
++}
++
++static bool isCounter(const std::string& state) {
++    return !state.empty() && isdigit(state[0]);
++}
++
+ static int finish(const std::string& command, bool ok) {
+     fprintf(stderr, "%s %s\n", command.c_str(), ok ? "succeeded" : "failed");
+     android::base::SetProperty(kResultProp, command + (ok ? ":ok" : ":failed"));
+@@ -111,12 +141,151 @@ static bool switchSlot(IImageManager* imgManager) {
+ 
+     const std::string current = getCurrentSlot();
+     mkdir("/metadata/phh", 0700);
++    // The partition would start instead of the update
++    removeState("permanent");
++    // Needed later on, to make this system permanent
++    OtaImage image;
++    const std::string imageInfo = android::base::GetProperty(kImageProp, "");
++    removeState("image_" + slot);
++    if (parseOtaImage(imageInfo, &image) && !writeState("image_" + slot, imageInfo)) return false;
+     // img last: without it nothing changes
+     return writeState("prev", current.empty() ? "none" : current) &&
+         writeState("state", "0") &&
+         writeState("img", slot);
+ }
+ 
++static std::string slotSuffix() {
++    return android::base::GetProperty("ro.boot.slot_suffix", "");
++}
++
++static SuperInfo getSuperInfo() {
++    static const android::fs_mgr::PartitionOpener opener;
++    const uint32_t slot = android::fs_mgr::SlotNumberForSlotSuffix(slotSuffix());
++    return {opener, fs_mgr_get_super_partition_name(slot), slot};
++}
++
++static bool unmapNewPartition() {
++    auto& dm = android::dm::DeviceMapper::Instance();
++    return dm.GetState(kNewPartition) == android::dm::DmDeviceState::INVALID ||
++           android::fs_mgr::DestroyLogicalPartition(kNewPartition);
++}
++
++// Keeps the phone awake while the screen is off
++class WakeLock {
++  public:
++    WakeLock() { android::base::WriteStringToFile("phh-ota", "/sys/power/wake_lock"); }
++    ~WakeLock() { android::base::WriteStringToFile("phh-ota", "/sys/power/wake_unlock"); }
++};
++
++static std::function<void(int)> reportProgress(const std::string& step) {
++    return [step](int percent) {
++        android::base::SetProperty(kProgressProp, step + ":" + std::to_string(percent));
++    };
++}
++
++static bool failWith(const std::string& reason) {
++    fprintf(stderr, "make-permanent: %s\n", reason.c_str());
++    android::base::SetProperty(kErrorProp, reason);
++    return false;
++}
++
++static bool openRunningCopy(android::base::unique_fd* fd) {
++    // Made by init for the copy it has started. Make sure it is what we are running from.
++    fd->reset(open("/dev/root-otaphh", O_RDONLY | O_CLOEXEC));
++    struct stat device = {}, root = {};
++    return *fd != -1 && fstat(fd->get(), &device) == 0 && stat("/", &root) == 0 &&
++           S_ISBLK(device.st_mode) && device.st_rdev == root.st_dev;
++}
++
++static bool copyToNewPartition(const SuperInfo& info, const OtaImage& image) {
++    android::base::unique_fd source;
++    if (!openRunningCopy(&source)) return failWith("source");
++
++    android::fs_mgr::CreateLogicalPartitionParams params;
++    params.block_device = "/dev/block/by-name/" + info.super;
++    params.metadata_slot = info.slot;
++    params.partition_name = kNewPartition;
++    params.force_writable = true;
++    params.timeout_ms = 10s;
++    std::string path;
++    if (!CreateLogicalPartition(params, &path)) return failWith("map");
++
++    android::base::unique_fd target(open(path.c_str(), O_WRONLY | O_CLOEXEC));
++    if (target == -1) return failWith("map");
++    // Also fails when somebody has changed the running system
++    if (!copyImage(source, target, image, reportProgress("copy"))) return failWith("copy");
++    target.reset(open(path.c_str(), O_RDONLY | O_DIRECT | O_CLOEXEC));
++    if (target == -1 || !verifyImage(target, image, reportProgress("verify"))) {
++        return failWith("verify");
++    }
++    return true;
++}
++
++// Writes the running copy to the system partition. It starts from there after the next restart,
++// and the copy is deleted when that has worked.
++static bool makePermanent() {
++    android::base::SetProperty(kErrorProp, "");
++    android::base::SetProperty(kProgressProp, "");
++
++    const std::string current = getCurrentSlot();
++    if (current.empty()) return failWith("partition");
++    // Done already. The space of the old partition is free now, but its last user is this boot.
++    if (isCounter(readState("permanent"))) return true;
++    // An update that waits for its first start comes first
++    if (readState("img") != current || isCounter(readState("state"))) return failWith("update");
++
++    OtaImage image;
++    if (!parseOtaImage(readState("image_" + current), &image) &&
++        !parseOtaImage(android::base::GetProperty(kImageProp, ""), &image)) {
++        return failWith("unknown");
++    }
++
++    const SuperInfo info = getSuperInfo();
++    const std::string systemPartition = "system" + slotSuffix();
++
++    WakeLock lock;
++    removeState("permanent");
++    // Tells the next boot to clean up if we do not get to the end
++    if (!writeState("copying", "1")) return failWith("state");
++    android::base::SetProperty(kPermanentProp, "copying");
++
++    bool ok = unmapNewPartition() || failWith("map");
++    if (ok) {
++        switch (addPartition(info, kNewPartition, systemPartition, image.size)) {
++            case SuperResult::kOk: break;
++            case SuperResult::kNoSpace: ok = failWith("space"); break;
++            case SuperResult::kError: ok = failWith("table"); break;
++        }
++    }
++    ok = ok && copyToNewPartition(info, image);
++    if (!unmapNewPartition() && ok) ok = failWith("map");
++    ok = ok && (replacePartition(info, kNewPartition, systemPartition) || failWith("table"));
++    if (!ok) {
++        if (removePartition(info, kNewPartition)) removeState("copying");
++        android::base::SetProperty(kPermanentProp, "");
++        return false;
++    }
++    removeState("copying");
++
++    // Last: from now on the next boot tries the partition. Had we stopped before this, it would
++    // have gone on with the copy, whatever the partition contains.
++    if (!writeState("permanent", "0")) {
++        removeState("permanent");
++        android::base::SetProperty(kPermanentProp, "");
++        return failWith("state");
++    }
++    android::base::SetProperty(kPermanentProp, "waiting");
++    return true;
++}
++
++// Left behind when the phone went off while an image was being copied
++static void cleanUpNewPartition() {
++    if (readState("copying").empty()) return;
++    if (unmapNewPartition() && removePartition(getSuperInfo(), kNewPartition)) {
++        removeState("copying");
++    }
++}
++
+ // Runs when a boot has completed
+ static bool booted(IImageManager* imgManager) {
+     // sys.boot_completed is also set again when only the framework restarts. By then an update
+@@ -124,10 +293,21 @@ static bool booted(IImageManager* imgManager) {
+     if (android::base::GetProperty("sys.phh.ota.booted", "") == "1") return true;
+     android::base::SetProperty("sys.phh.ota.booted", "1");
+ 
++    cleanUpNewPartition();
++
+     const std::string current = getCurrentSlot();
++    const std::string permanent = readState("permanent");
++    android::base::SetProperty(kSystemProp, current.empty() ? "partition" : "copy");
+     if (current.empty()) {
++        if (isCounter(permanent)) {
++            // The system has moved to the partition. img first: without it the copy is not used
++            // any more. permanent last: if the phone goes off here, the next boot gets here again.
++            for (const auto* name : {"img", "state", "prev", "image_a", "image_b", "permanent"}) {
++                removeState(name);
++            }
++            android::base::SetProperty(kPermanentProp, "done");
+         // Running from the system partition although a copy was chosen: it could not be mounted
+-        if (!readState("img").empty()) {
++        } else if (!readState("img").empty()) {
+             unlink((kStateDir + "img").c_str());
+             writeState("state", "reverted");
+         }
+@@ -136,6 +316,11 @@ static bool booted(IImageManager* imgManager) {
+     } else {
+         if (readState("state") != "reverted" && !writeState("state", "ok")) return false;
+         deleteImage(imgManager, getNextSlot());
++        // init gave up on the partition and came back to the copy
++        if (!permanent.empty()) {
++            if (permanent != "failed") writeState("permanent", "failed");
++            android::base::SetProperty(kPermanentProp, "failed");
++        }
+     }
+     if (readState("state") == "reverted") {
+         android::base::SetProperty("sys.phh.ota.reverted", "1");
+@@ -160,6 +345,7 @@ int main(int argc, char **argv) {
+ 	}
+ 	if (command == "switch-slot") return finish(command, switchSlot(imgManager.get()));
+ 	if (command == "new-slot") return finish(command, newSlot(imgManager.get()));
++	if (command == "make-permanent") return finish(command, makePermanent());
+ 	if (command == "delete-other-slot") return booted(imgManager.get()) ? 0 : 1;
+ 
+ 	return 1;
+diff --git a/ota/phh-ota.rc b/ota/phh-ota.rc
+index 7c906c8..99e2e53 100644
+--- a/ota/phh-ota.rc
++++ b/ota/phh-ota.rc
+@@ -10,6 +10,13 @@ service phh-ota-switch /system/bin/phh-ota switch-slot
+ 	disabled
+ 	oneshot
+ 
++# Copies the running system to the system partition, takes a few minutes
++service phh-ota-permanent /system/bin/phh-ota make-permanent
++	user root
++	seclabel u:r:phhsu_daemon:s0
++	disabled
++	oneshot
++
+ on property:sys.boot_completed=1
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-ota delete-other-slot
+ 
+diff --git a/rw-system.sh b/rw-system.sh
+index 0675f4b..d928458 100644
+--- a/rw-system.sh
++++ b/rw-system.sh
+@@ -330,7 +330,9 @@ if [ "$(getprop ro.product.vendor.manufacturer)" = motorola ] && getprop ro.vend
+     setprop persist.sys.overlay.devinputjack true
+ fi
+ 
+-if ! getprop ro.vendor.build.fingerprint | grep -q -e samsung/;then
++# A copy installed by phh-ota stays as it was published. Otherwise its checksum would not match any
++# more when it is written to the system partition.
++if [ -z "$PHH_OTA_SLOT" ] && ! getprop ro.vendor.build.fingerprint | grep -q -e samsung/;then
+     if mount -o remount,rw /system; then
+         resize2fs "$(grep ' /system ' /proc/mounts | cut -d ' ' -f 1)" || true
+     else
+-- 
+2.43.0
+

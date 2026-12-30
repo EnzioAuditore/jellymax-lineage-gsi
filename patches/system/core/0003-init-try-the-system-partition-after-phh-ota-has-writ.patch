@@ -1,0 +1,75 @@
+From 798d08d89d8dc7e4c27aab87504e2e65787a9bc9 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 18:18:44 +0100
+Subject: [PATCH] init: try the system partition after phh-ota has written the
+ copy to it
+
+While /metadata/phh/permanent is a number, boot from the partition although a
+copy is chosen, and count the boots that do not complete. After the second
+one go back to the copy.
+
+Do not count when the phone only shows that it is charging. Plugging in a
+charger twice was enough to give up a new system that never had a chance.
+---
+ init/selinux.cpp | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+index 588efd051..61a30fe69 100644
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -858,6 +858,8 @@ void LoadSelinuxPolicyMicrodroid() {
+ //   img    a or b, the copy to boot
+ //   prev   the copy that was running when the update was installed, or "none"
+ //   state  0, 1, ...: boots of a new copy that did not complete yet; anything else: settled
++//   permanent  0, 1, ...: the copy in img has been written to the system partition, and these are
++//              the boots from there that did not complete yet
+ // A new copy gets kPhhOtaTries boots. phh-ota marks it as good once one of them completes.
+ // Otherwise we go back to what was running before.
+ static constexpr int kPhhOtaTries = 2;
+@@ -874,18 +876,42 @@ static bool phhOtaWrite(const std::string& name, const std::string& value) {
+     return fd != -1 && base::WriteStringToFd(value, fd) && fsync(fd.get()) == 0;
+ }
+ 
++// Showing the battery on a phone that is off is not an attempt to boot
++static bool phhOtaIsCharger() {
++    std::string text;
++    if (base::ReadFileToString("/proc/bootconfig", &text) &&
++        text.find("androidboot.mode = \"charger\"") != std::string::npos) {
++        return true;
++    }
++    return base::ReadFileToString("/proc/cmdline", &text) &&
++           text.find("androidboot.mode=charger") != std::string::npos;
++}
++
+ static std::string phhOtaPickSlot() {
+     auto is_slot = [](const std::string& s) { return s == "a" || s == "b"; };
+ 
+     const std::string slot = phhOtaRead("img");
+     if (!is_slot(slot)) return "";
+ 
++    // phh-ota deletes the copy once a boot from the partition completes. Otherwise the copy, which
++    // is known to work, is used again.
++    const std::string permanent = phhOtaRead("permanent");
++    if (!permanent.empty() && isdigit(permanent[0])) {
++        if (phhOtaIsCharger()) return "";
++        const int tries = atoi(permanent.c_str());
++        if (tries < kPhhOtaTries && phhOtaWrite("permanent", std::to_string(tries + 1))) return "";
++        base::WriteStringToFile("phh_ota: the system partition did not boot, going back to " + slot,
++                                "/dev/kmsg");
++        phhOtaWrite("permanent", "failed");
++    }
++
+     std::string state;
+     // No state file: installed before boots were counted
+     if (!base::ReadFileToString("/metadata/phh/state", &state)) return slot;
+     state = base::Trim(state);
+     // An empty file is a counter that was being written when the power went
+     if (!state.empty() && !isdigit(state[0])) return slot;
++    if (phhOtaIsCharger()) return slot;
+ 
+     const int tries = atoi(state.c_str());
+     if (tries < kPhhOtaTries) {
+-- 
+2.43.0
+

@@ -1,0 +1,383 @@
+From 7fee86750a447aaf7a5d2e7bdb2a4e182399b8b9 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 18:18:44 +0100
+Subject: [PATCH] Updater: offer to make a system permanent
+
+Shows "Make permanent" while the system runs from the copy in /data, asks for
+a charger or half a battery, and shows how far it is. Reminds once a day,
+starting a day after the update, until it is done.
+---
+ .../java/me/phh/treble/app/EntryService.kt    |   1 +
+ .../me/phh/treble/app/PermanentReminder.kt    |  92 ++++++++++++
+ .../java/me/phh/treble/app/UpdaterActivity.kt | 138 +++++++++++++++++-
+ app/src/main/res/layout/activity_updater.xml  |   7 +
+ app/src/main/res/values/strings.xml           |  16 ++
+ 5 files changed, 252 insertions(+), 2 deletions(-)
+ create mode 100644 app/src/main/java/me/phh/treble/app/PermanentReminder.kt
+
+diff --git a/app/src/main/java/me/phh/treble/app/EntryService.kt b/app/src/main/java/me/phh/treble/app/EntryService.kt
+index 93a3d02..a8871d7 100644
+--- a/app/src/main/java/me/phh/treble/app/EntryService.kt
++++ b/app/src/main/java/me/phh/treble/app/EntryService.kt
+@@ -109,6 +109,7 @@ class EntryService: Service() {
+             tryC { AudioEffects.startup(this) }
+ 
+             tryC { PresetDownloader.startup(this) }
++            tryC { PermanentReminder.startup(this) }
+             tryC {
+                 val p = SystemProperties.get("ro.system.ota.json_url", "")
+                 val c = ComponentName(this, UpdaterActivity::class.java)
+diff --git a/app/src/main/java/me/phh/treble/app/PermanentReminder.kt b/app/src/main/java/me/phh/treble/app/PermanentReminder.kt
+new file mode 100644
+index 0000000..4276439
+--- /dev/null
++++ b/app/src/main/java/me/phh/treble/app/PermanentReminder.kt
+@@ -0,0 +1,92 @@
++package me.phh.treble.app
++
++import android.app.AlarmManager
++import android.app.Notification
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.app.PendingIntent
++import android.content.Context
++import android.content.Intent
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.os.SystemProperties
++import android.util.Log
++
++// After an update the system runs from a copy in /data. Once it has been in use for a day, remind
++// the user every day to write it to the system partition, until that is done.
++object PermanentReminder: EntryStartup {
++    private const val CHANNEL_ID = "phh_ota_permanent"
++    private const val NOTIF_ID = 2
++    private const val HOUR = 60 * 60 * 1000L
++    private const val PREFS = "ota_permanent"
++
++    // See phh-ota.cpp
++    fun state(): String = SystemProperties.get("sys.phh.ota.permanent", "")
++
++    fun isPossible(): Boolean =
++        SystemProperties.get("sys.phh.ota.system", "") == "copy" && state() in listOf("", "failed")
++
++    override fun startup(ctxt: Context) {
++        schedule(ctxt, HOUR / 4)
++    }
++
++    private fun schedule(ctxt: Context, delay: Long) {
++        ctxt.getSystemService(AlarmManager::class.java).set(
++            AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + delay, "phh-ota-permanent",
++            { check(ctxt) }, Handler(Looper.getMainLooper()))
++    }
++
++    private fun check(ctxt: Context) {
++        try {
++            // Not after a failed attempt: that would only annoy, the updater still offers it
++            if (!isPossible() || state() == "failed") {
++                cancel(ctxt)
++                if (state() == "") return
++            } else if (isInUseForADay(ctxt)) {
++                show(ctxt)
++            }
++        } catch (e: Exception) {
++            Log.e("PHH", "Failed to remind of the permanent system", e)
++        }
++        schedule(ctxt, 24 * HOUR)
++    }
++
++    private fun isInUseForADay(ctxt: Context): Boolean {
++        val build = SystemProperties.get("ro.system.build.date.utc", "")
++        val now = System.currentTimeMillis()
++        // Available before the first unlock
++        val prefs = ctxt.createDeviceProtectedStorageContext()
++            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        val since = prefs.getLong("since", 0)
++        // Also start again when the clock has been wrong
++        if (prefs.getString("build", "") != build || since > now) {
++            prefs.edit().putString("build", build).putLong("since", now).apply()
++            return false
++        }
++        // The first look is a quarter of an hour after a start, the next ones a day apart
++        return now - since >= 23 * HOUR
++    }
++
++    private fun show(ctxt: Context) {
++        val nm = ctxt.getSystemService(NotificationManager::class.java)
++        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID,
++            ctxt.getString(R.string.title_activity_updater), NotificationManager.IMPORTANCE_DEFAULT))
++        val intent = PendingIntent.getActivity(ctxt, 0,
++            Intent(ctxt, UpdaterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
++            PendingIntent.FLAG_IMMUTABLE)
++        nm.notify(NOTIF_ID, Notification.Builder(ctxt, CHANNEL_ID)
++            .setSmallIcon(R.drawable.ic_system_update)
++            .setContentTitle(ctxt.getString(R.string.permanent_reminder_title))
++            .setContentText(ctxt.getString(R.string.permanent_reminder_text))
++            .setStyle(Notification.BigTextStyle()
++                .bigText(ctxt.getString(R.string.permanent_reminder_text)))
++            .setContentIntent(intent)
++            .setAutoCancel(true)
++            .build())
++    }
++
++    fun cancel(ctxt: Context) {
++        ctxt.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
++    }
++}
+diff --git a/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt b/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
+index 7f98d2b..152dfb8 100644
+--- a/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
++++ b/app/src/main/java/me/phh/treble/app/UpdaterActivity.kt
+@@ -1,6 +1,9 @@
+ package me.phh.treble.app
+ 
+ import android.app.AlertDialog
++import android.content.Intent
++import android.content.IntentFilter
++import android.os.BatteryManager
+ import android.os.Bundle
+ import android.os.SystemProperties
+ import android.preference.PreferenceActivity
+@@ -38,6 +41,7 @@ class UpdaterActivity : PreferenceActivity() {
+     private val OTA_JSON_URL = SystemProperties.get("ro.system.ota.json_url")
+     private var hasUpdate = false
+     private var isUpdating = false
++    private var isMovingSystem = false
+     private var otaJson = JSONObject()
+     private val MAX_INFO_SIZE = 256 * 1024L
+ 
+@@ -54,8 +58,15 @@ class UpdaterActivity : PreferenceActivity() {
+                 .show()
+         }
+ 
++        findViewById<Button>(R.id.btn_permanent).setOnClickListener { askMakePermanent() }
++
+         updateUiElements(false)
+-        checkUpdate()
++        if (PermanentReminder.state() == "copying") {
++            // Started before, and it goes on without us
++            followMakePermanent(false)
++        } else {
++            checkUpdate()
++        }
+ 
+         val btn_update = findViewById(R.id.btn_update) as Button
+         btn_update.setOnClickListener {
+@@ -71,7 +82,8 @@ class UpdaterActivity : PreferenceActivity() {
+     }
+ 
+     override fun onBackPressed() {
+-        if (isUpdating) {
++        // Making the system permanent does not need this screen
++        if (isUpdating && !isMovingSystem) {
+             val builder = AlertDialog.Builder(this)
+             builder.setTitle(getString(R.string.title_activity_updater))
+             builder.setMessage(getString(R.string.prevent_exit_message))
+@@ -147,6 +159,7 @@ class UpdaterActivity : PreferenceActivity() {
+                         }
+                         otaJson = JSONObject(String(json, Charsets.UTF_8))
+                         found = existsUpdate() && getUpdate() != null
++                        rememberRunningImage()
+                     } catch (e: Exception) {
+                         Log.e("PHH", "Failed reading OTA info. Error: " + e.toString(), e)
+                         otaJson = JSONObject()
+@@ -180,8 +193,26 @@ class UpdaterActivity : PreferenceActivity() {
+         return resources.openRawResource(id).use { it.readBytes() }
+     }
+ 
++    // What the running system has to look like, in case it was installed by an updater that did not
++    // write it down yet
++    private fun rememberRunningImage() {
++        val variant = getUpdate() ?: return
++        if (otaJson.getLong("date") == SystemProperties.getLong("ro.system.build.date.utc", 0)) {
++            setImageProperty(variant)
++        }
++    }
++
++    private fun setImageProperty(variant: JSONObject) {
++        SystemProperties.set("sys.phh.ota.image",
++            variant.getLong("raw_size").toString() + ":" + variant.getString("raw_sha256"))
++    }
++
+     private fun updateUiElements(wasUpdated: Boolean) {
++        // A check for updates may end only now
++        if (isMovingSystem) return
+         val btn_update = findViewById(R.id.btn_update) as Button
++        findViewById<Button>(R.id.btn_permanent).visibility =
++            if (!wasUpdated && !hasUpdate && PermanentReminder.isPossible()) View.VISIBLE else View.GONE
+ 
+         if (!wasUpdated) {
+             btn_update.setVisibility(View.VISIBLE)
+@@ -202,6 +233,15 @@ class UpdaterActivity : PreferenceActivity() {
+             update_title.text = getString(R.string.update_not_found_title)
+             btn_update.text = getString(R.string.update_not_found_button)
+         }
++        if (!wasUpdated) {
++            when (PermanentReminder.state()) {
++                "waiting" -> update_description_text += getString(R.string.permanent_waiting)
++                "failed" -> update_description_text += getString(R.string.permanent_failed_start)
++                else -> if (PermanentReminder.isPossible()) {
++                    update_description_text += getString(R.string.permanent_explanation)
++                }
++            }
++        }
+         update_description.text = update_description_text
+     }
+ 
+@@ -333,6 +373,7 @@ class UpdaterActivity : PreferenceActivity() {
+                     extractUpdate(httpStream, update)
+                 }
+                 verifyUpdate(update)
++                setImageProperty(update)
+                 // The user may have left meanwhile
+                 if (isDestroyed) throw IOException("Cancelled")
+                 applyUpdate()
+@@ -394,6 +435,99 @@ class UpdaterActivity : PreferenceActivity() {
+         })
+     }
+ 
++    private fun askMakePermanent() {
++        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
++        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
++        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
++        val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
++        val builder = AlertDialog.Builder(this)
++        builder.setTitle(getString(R.string.permanent_button))
++        if (plugged == 0 && level * 100 < 50 * scale) {
++            builder.setMessage(getString(R.string.permanent_battery_message))
++            builder.setPositiveButton(android.R.string.ok) { _, _ -> }
++        } else {
++            builder.setMessage(getString(R.string.permanent_confirm_message))
++            builder.setPositiveButton(R.string.permanent_button) { _, _ -> followMakePermanent(true) }
++            builder.setNegativeButton(android.R.string.cancel) { _, _ -> }
++        }
++        builder.show()
++    }
++
++    private fun followMakePermanent(start: Boolean) {
++        isMovingSystem = true
++        isUpdating = true
++        findViewById<Button>(R.id.btn_update).visibility = View.INVISIBLE
++        findViewById<Button>(R.id.btn_permanent).visibility = View.GONE
++        showStep(R.string.permanent_copying_title, "0%", false)
++        thread {
++            var message = R.string.permanent_done_message
++            var success = false
++            try {
++                if (start) {
++                    SystemProperties.set("sys.phh.ota.progress", "")
++                    SystemProperties.set("sys.phh.ota.result", "")
++                    SystemProperties.set("ctl.start", "phh-ota-permanent")
++                }
++                waitMakePermanent()
++                PermanentReminder.cancel(this)
++                success = true
++            } catch (e: Exception) {
++                Log.e("PHH", "Failed to make the system permanent. Error: " + e.toString(), e)
++                message = when (SystemProperties.get("sys.phh.ota.error", "")) {
++                    "space" -> R.string.permanent_error_space
++                    "unknown" -> R.string.permanent_error_unknown
++                    "copy" -> R.string.permanent_error_changed
++                    "update" -> R.string.permanent_error_update
++                    else -> R.string.permanent_error
++                }
++            }
++            runOnUiThread(Runnable {
++                isMovingSystem = false
++                isUpdating = false
++                if (isDestroyed) return@Runnable
++                findViewById<View>(R.id.progress_horizontal).visibility = View.GONE
++                findViewById<View>(R.id.progress_value).visibility = View.GONE
++                val builder = AlertDialog.Builder(this)
++                builder.setTitle(getString(
++                    if (success) R.string.permanent_button else R.string.error_dialog_title))
++                builder.setMessage(getString(message))
++                builder.setPositiveButton(android.R.string.ok) { _, _ -> }
++                builder.show()
++                updateUiElements(false)
++            })
++        }
++    }
++
++    // The service copies and checks the system on its own, here we only watch it
++    private fun waitMakePermanent() {
++        var idle = 0
++        var last = ""
++        var step = ""
++        while (true) {
++            val result = SystemProperties.get("sys.phh.ota.result", "")
++            if (result == "make-permanent:ok") return
++            if (result != "") throw IOException("phh-ota-permanent: " + result)
++
++            val progress = SystemProperties.get("sys.phh.ota.progress", "")
++            // Three minutes without any progress
++            idle = if (progress == last) idle + 1 else 0
++            if (idle > 900) throw IOException("phh-ota-permanent does not go on")
++            last = progress
++
++            val parts = progress.split(":")
++            val percent = parts.getOrNull(1)?.toLongOrNull()
++            if (percent != null && !isDestroyed) {
++                if (parts[0] != step) {
++                    step = parts[0]
++                    showStep(if (step == "copy") R.string.permanent_copying_title
++                        else R.string.permanent_verifying_title, "", false)
++                }
++                showPercent(percent, 100)
++            }
++            Thread.sleep(200)
++        }
++    }
++
+     private var lastPercent = -1
+     private fun showPercent(done: Long, total: Long) {
+         val percent = (100 * done / total).toInt()
+diff --git a/app/src/main/res/layout/activity_updater.xml b/app/src/main/res/layout/activity_updater.xml
+index 0104eef..5ab0962 100644
+--- a/app/src/main/res/layout/activity_updater.xml
++++ b/app/src/main/res/layout/activity_updater.xml
+@@ -61,6 +61,13 @@
+         android:layout_width="fill_parent"
+         android:layout_height="wrap_content"
+         android:layout_weight="0">
++        <Button
++            android:id="@+id/btn_permanent"
++            android:text="@string/permanent_button"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:visibility="gone"
++            android:layout_gravity="bottom|left" />
+         <Button
+             android:id="@+id/btn_update"
+             android:text="@string/update_not_found_button"
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 5f0f27b..9de2a80 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -26,6 +26,22 @@
+     <string name="prevent_exit_message">The update is still ongoing. Leaving the app now will stop it.\nDo you really want to exit now?</string>
+     <string name="warning_dialog_title">Warning</string>
+     <string name="magisk_exists_message">Magisk was detected! If you proceed with the update you may lose Magisk or the installation may fail!</string>
++    <string name="permanent_button">Make permanent</string>
++    <string name="permanent_explanation">\nThis system still runs from the update file. If it works well, make it permanent: that writes it to the system partition and gives back 4 GB.</string>
++    <string name="permanent_confirm_message">Do this once you have used the new system for a while and are happy with it, because you cannot go back to the previous one afterwards.\n\nIt takes a few minutes. You can use the phone meanwhile, but do not switch it off. Your data is not touched. Restart when it is done.</string>
++    <string name="permanent_battery_message">Connect a charger, or charge the battery to at least 50 % first.</string>
++    <string name="permanent_copying_title">Writing the system</string>
++    <string name="permanent_verifying_title">Checking the system</string>
++    <string name="permanent_done_message">The system has been written and checked. Restart the phone to finish.\n\nThe update file is deleted after that. If the phone does not start this way, it goes back to the file by itself.</string>
++    <string name="permanent_waiting">\nRestart the phone to finish making this system permanent.</string>
++    <string name="permanent_failed_start">\nThe phone did not start from the system partition, so it went back to the update file. Everything works as before, and your data was not touched. You can try again.</string>
++    <string name="permanent_error">The system could not be made permanent. Nothing has changed, it keeps running from the update file.\nCheck your logs for more information.</string>
++    <string name="permanent_error_space">There is not enough room next to the old system partition. Nothing has changed, the system keeps running from the update file.</string>
++    <string name="permanent_error_unknown">The checksum of this system is not known yet. Connect to the internet, check for updates, and try again.</string>
++    <string name="permanent_error_changed">The system could not be copied, or it is not the one that was published. Files of the system may have been changed, for example with root. Nothing has changed, it keeps running from the update file.</string>
++    <string name="permanent_error_update">Another update is waiting for a restart. Restart first.</string>
++    <string name="permanent_reminder_title">Keep the new system?</string>
++    <string name="permanent_reminder_text">If the update works well, make it permanent in the updater. That also gives back 4 GB.</string>
+     <string name="menu_delete_ota">Delete OTA files</string>
+     <string name="delete_ota_message">Take in consideration that you may lose your userdata if you proceed!\nTo prevent this, cancel this dialog, reboot and flash the latest update on fastboot mode.\nDo you want to proceed anyway?</string>
+ </resources>
+-- 
+2.43.0
+
