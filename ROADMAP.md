@@ -18,25 +18,16 @@ monthly build. Work in progress stays on its own branch until it has run on a ph
 - [x] **Fewer default connections to Google:** the connectivity check of GrapheneOS and the NTP pool are
       on by default, and the keys of third-party IMS apps are no longer trusted.
 - [x] **Updates over the air,** signed, with an automatic way back when a new system does not start.
+- [x] **"Make permanent" in the updater:** writes an update from its file in `/data` to the system
+      partition, so that the partition does not grow old, and gives back 4 GB.
 
 ## Next
 
 1. **Going back to an older patch level.** When an update fails, the phone returns to the previous
    system. Still to be seen with the January patches: does the data stay readable then?
-2. **"Make permanent" in the updater.** Written on the branch `permanent`, tested only in a
-   simulation so far, with power cuts at every step. Not on a phone yet. An update runs from a file in `/data` and the system partition
-   stays old. Once a new system has proved itself, copy it to the partition, check it, start from
-   there and delete the file, which gives back 4 GB.
-   - Once per update, and the updater keeps reminding until it is done.
-   - Do not overwrite the old partition. Create a new one next to it, write and check it there, and
-     only then swap the two in the partition table. There is room for that: 3.3 GB are free in
-     `super`, an image takes 2.9 GB.
-   - Only with at least 50 % battery or on a charger, although a power cut could then only hurt during
-     the short swap. If it does, a cable helps.
-   - Keep the file until the phone has started from the partition.
-3. **Colours for the rear LEDs:** red, green and blue all light up. Find out what the lights HAL
+2. **Colours for the rear LEDs:** red, green and blue all light up. Find out what the lights HAL
    passes on, so that each app can have its own colour and speed.
-4. **Face unlock as a build option**, off by default
+3. **Face unlock as a build option**, off by default
    - Port the framework and Settings support from LineageOS 23.2 GSIs to Android 17.
    - It needs closed Megvii libraries. They are not part of this repository or of the published
      images: put them into a subdirectory yourself and the build picks them up. Without them the

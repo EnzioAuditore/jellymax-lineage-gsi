@@ -175,8 +175,14 @@ system partition stays as you flashed it.
   A hanging boot is restarted after seven minutes.
 - While the phone runs from such a copy, `fastboot flash system` has no visible effect. Choose
   *Delete OTA files* in the updater first.
-- The partition grows old meanwhile, and the phone needs it when the copy is lost. Flash a current
-  image to it now and then.
+- The partition grows old meanwhile, and the phone needs it when the copy is lost. Builds from
+  2026-12-30 on have *Make permanent* in the updater for that. Use it once you are happy with the new
+  system, because you cannot go back to the previous one afterwards. It writes the system to a new
+  partition, compares it with the published checksum and only then lets it take the place of the old
+  one. After a restart the phone runs from there, and the 4 GB in `/data` are free again. If it does
+  not start that way, it goes back to the copy by itself. The updater reminds you once a day until
+  this is done.
+- *Make permanent* refuses a system that has been changed, for example with root.
 
 For your own images: `./ota-list.sh key` once, set `OTA_URL` in `pins.env`, commit `ota/`, build, and
 run `./ota-list.sh offer` for every release. Without a key the build has no updater.
