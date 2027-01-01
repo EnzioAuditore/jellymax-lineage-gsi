@@ -1,0 +1,27 @@
+From 47287fb6a32f2dfbcf0e1ad48188779936217d43 Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 22:16:22 +0100
+Subject: [PATCH] Misc: wake on a double tap by default on Unihertz phones
+
+---
+ app/src/main/java/me/phh/treble/app/Misc.kt | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/app/src/main/java/me/phh/treble/app/Misc.kt b/app/src/main/java/me/phh/treble/app/Misc.kt
+index a21949c..1081c79 100644
+--- a/app/src/main/java/me/phh/treble/app/Misc.kt
++++ b/app/src/main/java/me/phh/treble/app/Misc.kt
+@@ -522,6 +522,10 @@ object Misc: EntryStartup {
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.displayFps)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.noHwcomposer)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.storageFUSE)
++        // Stock Unihertz phones wake on a double tap. Keep that unless the user has decided.
++        if (!sp.contains(MiscSettings.dt2w) &&
++                SystemProperties.get("ro.vendor.build.fingerprint", "").startsWith("Unihertz/"))
++            sp.edit().putBoolean(MiscSettings.dt2w, true).commit()
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.dt2w)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.aod)
+     }
+-- 
+2.43.0
+

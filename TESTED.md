@@ -83,6 +83,7 @@ and what came out of it.
 | ⬜ | 5G data | a place with coverage, load a page | |
 | ⬜ | Two SIM cards | call in and out on each card, text messages on each, data on either | |
 | ✅ | Bluetooth headset, one ear: media | sound of a video | works, 2027-01-01, on kernel 6.1.182 |
+| ✅ | Double tap to wake | light taps on the dark screen | works as on stock, 2027-01-01, with *Double tap to wake* on (Treble settings, *Misc*, *Other*). Images up to 20261229 have it off, newer ones have it on |
 | ⬜ | Bluetooth headset, one ear: call | both sides hear each other | |
 | ⬜ | Bluetooth headphones, stereo | music for half an hour, then a call with the microphone | |
 | ✅ | Headphones on USB-C, the analog adapter from the box | music, unplugged and plugged in again while playing | works, 2027-01-01, with *Use alternate way to detect headsets* on (Treble settings, *Misc*, *Audio*) and a restart. Images up to 20261229 have it off and stay silent, newer ones have it on. The message that the device is not compatible is wrong and can be ignored |
@@ -109,6 +110,7 @@ and what came out of it.
 | ⬜ | Going back to the older patch level | return to the previous system: does the data stay readable? Back up first | |
 | ⬜ | "Make permanent" with that image | starts from the partition, data kept | |
 | ⬜ | Headphones on the USB-C adapter | play without touching a setting, no message about an incompatible device | |
+| ⬜ | Double tap to wake | on after a fresh install, without touching a setting | |
 | ⬜ | The two stacked buttons in the updater | readable, both work | |
 | ✅ | Newer kernel: load when idle | `top` and the waiting threads after 26 hours without a restart | processor nearly idle, 20 °C, 2027-01-01. A load average of 12 to 13 is normal: 12 kernel threads of the vendor's drivers and watchdogs always count as waiting |
 | ⬜ | Newer kernel, 6.1.182 | runs on the phone since 2026-12-30. Repeat on it: calls, Bluetooth, camera, payment | |
