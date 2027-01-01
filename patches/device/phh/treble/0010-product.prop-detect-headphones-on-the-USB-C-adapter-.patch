@@ -1,0 +1,25 @@
+From 7a0ac7425d59a6548757b32b3fa5ad45169a988b Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 21:19:11 +0100
+Subject: [PATCH] product.prop: detect headphones on the USB-C adapter of the
+ Jelly Max
+
+---
+ product.prop | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/product.prop b/product.prop
+index 5e4f5c5..8f01766 100644
+--- a/product.prop
++++ b/product.prop
+@@ -38,3 +38,7 @@ persist.sys.phh.include_all_cameras=true
+ # apps, which the Jelly Max does not need. Same switches as in Treble settings > Misc > Security.
+ persist.sys.phh.trust_phh_key=false
+ persist.sys.phh.trust_langsdorff_key=false
++
++# Unihertz Jelly Max: the kernel reports headphones on the USB-C adapter as an input event. Without
++# this they stay silent. Same switch as "Use alternate way to detect headsets" in the Treble settings.
++persist.sys.overlay.devinputjack=true
+-- 
+2.43.0
+

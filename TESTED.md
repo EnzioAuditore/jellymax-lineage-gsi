@@ -82,8 +82,12 @@ and what came out of it.
 | ⬜ | Network during a call | does the icon stay on 4G or 5G, or fall back to 3G or 2G? | |
 | ⬜ | 5G data | a place with coverage, load a page | |
 | ⬜ | Two SIM cards | call in and out on each card, text messages on each, data on either | |
-| ⬜ | Bluetooth headphones | music for half an hour, then a call with the microphone | |
-| ⬜ | Headphones on USB-C | music and a call | |
+| ✅ | Bluetooth headset, one ear: media | sound of a video | works, 2027-01-01, on kernel 6.1.182 |
+| ⬜ | Bluetooth headset, one ear: call | both sides hear each other | |
+| ⬜ | Bluetooth headphones, stereo | music for half an hour, then a call with the microphone | |
+| ✅ | Headphones on USB-C, the analog adapter from the box | music, unplugged and plugged in again while playing | works, 2027-01-01, with *Use alternate way to detect headsets* on (Treble settings, *Misc*, *Audio*) and a restart. Images up to 20261229 have it off and stay silent, newer ones have it on. The message that the device is not compatible is wrong and can be ignored |
+| ⬜ | The same adapter: call | the microphone of the headset, either side of the plug | |
+| ⬜ | Headphones on USB-C, adapter with its own DAC | music and a call | |
 | ⬜ | Wi-Fi hotspot | another device goes online through it | |
 | ⬜ | Paying at a terminal | contactless BLIK or a bank's own app | |
 | ⬜ | Video | record with both cameras, play it back with sound | |
@@ -104,7 +108,9 @@ and what came out of it.
 | ⬜ | Update to a newer patch level | over the air, data kept | |
 | ⬜ | Going back to the older patch level | return to the previous system: does the data stay readable? Back up first | |
 | ⬜ | "Make permanent" with that image | starts from the partition, data kept | |
+| ⬜ | Headphones on the USB-C adapter | play without touching a setting, no message about an incompatible device | |
 | ⬜ | The two stacked buttons in the updater | readable, both work | |
+| ✅ | Newer kernel: load when idle | `top` and the waiting threads after 26 hours without a restart | processor nearly idle, 20 °C, 2027-01-01. A load average of 12 to 13 is normal: 12 kernel threads of the vendor's drivers and watchdogs always count as waiting |
 | ⬜ | Newer kernel, 6.1.182 | runs on the phone since 2026-12-30. Repeat on it: calls, Bluetooth, camera, payment | |
 
 ### Planned features, not in any image yet
@@ -112,7 +118,8 @@ and what came out of it.
 | | What | How to check | Result |
 |---|---|---|---|
 | ⬜ | Calls over 4G | with one SIM, then with two: in, out, hold, second call. **Never call an emergency number as a test** | |
-| ⬜ | Charging limit | stops at the limit, starts again, still works after a reboot | |
+| ⬜ | Charging limit | stops at the highest level, starts again, still works after a reboot | |
+| ⬜ | Charging by the alarm | at night waits at the lower level and is done by the alarm; no alarm: charges on. In the daytime an alarm changes nothing | |
 | ⬜ | Wi-Fi Aware | two phones find each other, normal Wi-Fi stays connected | |
 
 ### Repair

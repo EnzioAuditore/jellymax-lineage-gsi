@@ -1,0 +1,24 @@
+From 05a06b1a6a9cedc1650f242d45999de1f72c274f Mon Sep 17 00:00:00 2001
+From: Enzio Auditore <373637387+EnzioAuditore@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 21:19:12 +0100
+Subject: [PATCH] Misc: show the real state of the headset detection switch
+
+---
+ app/src/main/java/me/phh/treble/app/Misc.kt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/app/src/main/java/me/phh/treble/app/Misc.kt b/app/src/main/java/me/phh/treble/app/Misc.kt
+index 12d32a3..a21949c 100644
+--- a/app/src/main/java/me/phh/treble/app/Misc.kt
++++ b/app/src/main/java/me/phh/treble/app/Misc.kt
+@@ -508,6 +508,7 @@ object Misc: EntryStartup {
+         }
+         if (! sp.contains(MiscSettings.headsetFix))
+             sp.edit().putBoolean(MiscSettings.headsetFix, HuaweiSettings.enabled()).commit()
++        sp.edit().putBoolean(MiscSettings.headsetDevinput, SystemProperties.getBoolean("persist.sys.overlay.devinputjack", false)).apply()
+         sp.edit().putBoolean(MiscSettings.sysbta, SystemProperties.getBoolean("persist.bluetooth.system_audio_hal.enabled", false)).apply()
+         sp.edit().putBoolean(MiscSettings.keyguardChargingDetails, SystemProperties.getBoolean("persist.sys.phh.keyguard_charging_details", true)).apply()
+         sp.edit().putBoolean(MiscSettings.mtkCallVolume, SystemProperties.getBoolean("persist.sys.phh.mtk_call_volume", true)).apply()
+-- 
+2.43.0
+
