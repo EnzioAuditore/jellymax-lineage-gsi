@@ -1,5 +1,7 @@
 # What has been tested
 
+What is still open is under [To test](#to-test).
+
 One phone, one owner, normal use. Expect differences on the non-EEA model, on other stock versions
 and with other carriers. Reports are welcome as issues: please add your stock version and the
 build date.
@@ -34,6 +36,7 @@ on the later builds.
 | microG, F-Droid | installed from the Treble settings, microG self-check passes |
 | Push registration | works once *Google device registration* and *Cloud Messaging* are on |
 | Google Maps | runs with microG and shows the position |
+| Sharing files without Google | with [Bada](https://github.com/kyujin-cho/Bada), an open Quick Share app: both ways with a Fairphone, and to Google's own Quick Share on another phone |
 
 The microG self-check leaves two boxes empty: the Services Framework proxy, which is an old
 optional part, and the permission for work profiles.
@@ -63,14 +66,58 @@ Banks change their checks at any time. Keep a second way to reach your money.
 - `adb root` in images up to 20261228: adb is gone until rooted debugging is switched off again. Fixed
   in newer ones.
 
-## Not tested yet
+## To test
 
-- Paying at a terminal
-- Advanced Privacy: hiding the IP address, behaviour with a hung (not killed) app
-- VoLTE and 5G
-- Photo quality compared with stock, video recording
-- Battery life
-- Update to a newer patch level (due in January 2027)
-- Going back to stock with SP Flash Tool. Version 6.2316 failed to read this phone (`data_mux`
-  timeout) on two computers, while [mtkclient](https://github.com/bkerler/mtkclient) on Linux could.
-- Red button with the screen off
+The working list. A line stays here with its result, so that both sides can be seen: what was tried
+and what came out of it.
+
+⬜ not tested yet · ✅ works · ⚠️ works in part · ❌ does not work
+
+### Everyday use
+
+| | What | How to check | Result |
+|---|---|---|---|
+| ⬜ | Loudspeaker in a call | switch to it, then use the volume keys: does the volume change? | |
+| ⬜ | Screen in a call | goes dark at the ear, comes back when the phone is taken away | |
+| ⬜ | Network during a call | does the icon stay on 4G or 5G, or fall back to 3G or 2G? | |
+| ⬜ | 5G data | a place with coverage, load a page | |
+| ⬜ | Two SIM cards | call in and out on each card, text messages on each, data on either | |
+| ⬜ | Bluetooth headphones | music for half an hour, then a call with the microphone | |
+| ⬜ | Headphones on USB-C | music and a call | |
+| ⬜ | Wi-Fi hotspot | another device goes online through it | |
+| ⬜ | Paying at a terminal | contactless BLIK or a bank's own app | |
+| ⬜ | Video | record with both cameras, play it back with sound | |
+| ⬜ | Photos compared with stock | the same scene on both systems | |
+| ⬜ | Level line in the camera | compare with a real spirit level, and with stock | |
+| ⬜ | Auto-rotate, compass | turn the phone, compare north with a map | |
+| ⬜ | Alarm | rings in the morning after a night without a charger | |
+| ⬜ | File transfer over USB | copy a file to a computer and back | |
+| ⬜ | Push messages over a longer time | arrive within minutes after hours with the screen off | |
+| ⬜ | Red button with the screen off | short press, double tap, long press | |
+| ⬜ | Battery life | a normal day, percent lost overnight | |
+| ⬜ | Advanced Privacy | hiding the IP address, behaviour with a hung (not killed) app | |
+
+### January 2027 image
+
+| | What | How to check | Result |
+|---|---|---|---|
+| ⬜ | Update to a newer patch level | over the air, data kept | |
+| ⬜ | Going back to the older patch level | return to the previous system: does the data stay readable? Back up first | |
+| ⬜ | "Make permanent" with that image | starts from the partition, data kept | |
+| ⬜ | The two stacked buttons in the updater | readable, both work | |
+| ⬜ | Newer kernel, 6.1.182 | runs on the phone since 2026-12-30. Repeat on it: calls, Bluetooth, camera, payment | |
+
+### Planned features, not in any image yet
+
+| | What | How to check | Result |
+|---|---|---|---|
+| ⬜ | Calls over 4G | with one SIM, then with two: in, out, hold, second call. **Never call an emergency number as a test** | |
+| ⬜ | Charging limit | stops at the limit, starts again, still works after a reboot | |
+| ⬜ | Wi-Fi Aware | two phones find each other, normal Wi-Fi stays connected | |
+
+### Repair
+
+| | What | How to check | Result |
+|---|---|---|---|
+| ❌ | Reading the phone with SP Flash Tool | version 6.2316, on two computers | `data_mux` timeout. [mtkclient](https://github.com/bkerler/mtkclient) on Linux could read it |
+| ⬜ | Going back to stock | the whole way, with a working tool | |

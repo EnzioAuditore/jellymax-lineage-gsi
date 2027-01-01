@@ -37,7 +37,8 @@ Why this exists: [WHY_WHY_WHY.md](WHY_WHY_WHY.md).
 | Tracker blocking | works system-wide through Advanced Privacy, without using the VPN slot |
 | Banking apps (with microG) | Erste, N26 and Alior work, Revolut refuses the unlocked bootloader |
 
-Details and the list of tried apps are in [TESTED.md](TESTED.md).
+Details, the list of tried apps and the list of what is still to be tested are in
+[TESTED.md](TESTED.md).
 
 ## Before you trust an image
 
